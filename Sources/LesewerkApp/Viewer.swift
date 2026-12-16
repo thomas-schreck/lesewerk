@@ -7,8 +7,8 @@ struct Viewer: View {
     @FocusState private var searchFocused: Bool
     @AppStorage(TextScale.key) private var textScale = 1.0
 
-    init(data: Data, fileURL: URL?) {
-        _model = StateObject(wrappedValue: ViewerModel(data: data, fileURL: fileURL))
+    init(data: Data, oversize: Int?, fileURL: URL?) {
+        _model = StateObject(wrappedValue: ViewerModel(data: data, oversize: oversize, fileURL: fileURL))
     }
 
     var body: some View {
@@ -102,7 +102,11 @@ struct Viewer: View {
         .environment(
             \.openURL,
             OpenURLAction { url in
-                model.open(url.absoluteString.removingPercentEncoding ?? url.absoluteString)
+                if url.scheme == ViewerModel.confirmScheme {
+                    model.confirmAndOpen(url)
+                } else {
+                    model.open(url.absoluteString.removingPercentEncoding ?? url.absoluteString)
+                }
                 return .handled
             })
     }

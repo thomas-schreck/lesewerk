@@ -8,11 +8,12 @@ import SwiftUI
 /// downloader and installer run as its own XPC services.
 @MainActor
 enum Updates {
-    /// Only release builds update: a local build (`0.2.0+5.gabc1234`) has
-    /// build number 1, which Sparkle would take for older than every release.
+    /// Only release builds update: `make dist UPDATES=1` in the release
+    /// workflow sets LesewerkUpdates. Any other build (build number 1) would
+    /// otherwise be replaced by the first release; the version alone does not
+    /// tell, since it comes from Info.plist when there is no git tag.
     static let controller: SPUStandardUpdaterController? = {
-        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
-        guard !version.isEmpty, !version.contains("+") else { return nil }
+        guard Bundle.main.infoDictionary?["LesewerkUpdates"] as? Bool == true else { return nil }
         return SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
     }()
 }

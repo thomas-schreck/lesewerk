@@ -47,7 +47,10 @@ Only the latest release and `main` receive security fixes.
   converts the parse tree into a model of its own in which blocks nest at
   most 24 levels and inline markup at most 24 levels; anything deeper becomes
   plain text, collected with an explicit stack. Files larger than 8 MiB are
-  refused before parsing. Parsing runs off the main thread.
+  refused by their size, before they are read, when opened and when they
+  change on disk. Parsing runs off the main thread; while a document is
+  parsed after a change, further changes lead to one more parse, not one
+  each.
 - **Formulas.** TeX between `$` is parsed by the vendored upstream math
   parser and typeset by SwiftMath into images. Formulas longer than 1000
   characters, those SwiftMath rejects and results larger than 4000 points
@@ -104,7 +107,9 @@ Only the latest release and `main` receive security fixes.
   links in the default apps, opens Markdown files (`.md`, `.markdown`, ...)
   in lesewerk and jumps to `#anchors`. Everything else is blocked with a beep:
   `file:` links to apps or scripts, `javascript:`, `data:` and any other URL
-  scheme an installed app may handle.
+  scheme an installed app may handle. A link whose text is a web address of
+  another host than its target (`[https://bank.example](https://evil.example)`)
+  asks before it opens.
 - **App Sandbox.** The app runs in the App Sandbox with these
   entitlements besides the sandbox itself: read-only access to files the user
   opens (`Resources/lesewerk.entitlements`), and read-only bookmarks for
@@ -121,10 +126,16 @@ Only the latest release and `main` receive security fixes.
   unpacking it (`SUVerifyUpdateBeforeExtraction`). CI checks that the app
   has no network entitlement and the downloader exactly sandbox and
   network client.
-- **Hardened Runtime** with one exception for now: ad-hoc signed code has no
-  Team ID, so the app turns off library validation to load the embedded
-  `Sparkle.framework`. It goes away once lesewerk is signed with a
-  Developer ID.
+- **Hardened Runtime and signing.** Releases are signed with a Developer
+  ID and notarized; the release workflow checks that the app has no
+  exception in the Hardened Runtime. Local and CI builds are signed ad hoc
+  and turn off library validation, since ad-hoc code has no Team ID to
+  match the embedded `Sparkle.framework`; they never check for updates
+  (only `make dist UPDATES=1` in the release workflow turns updates on).
+- **Release secrets.** The release job runs in the GitHub environment
+  `release`, which only `v*` tags may use and which the maintainer approves
+  for every run. The update signing key is passed only to the step that
+  signs the appcast.
 
 ### Known gaps
 
@@ -143,6 +154,9 @@ Only the latest release and `main` receive security fixes.
 - SwiftMath typesets on the main thread; a document with many formulas
   near the length limit can make scrolling slow. Its fonts are drawn by
   Core Text (Apple's code).
+- Sparkle's installer (`Installer.xpc`, `Autoupdate`, `Updater.app`) runs
+  outside the sandbox, as Sparkle requires to replace the app. It installs
+  only an update whose EdDSA signature matches the key in the app.
 - The vendored parser is upstream code; lesewerk's tests check its output on
   hostile input but do not audit it line by line.
 

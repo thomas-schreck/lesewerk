@@ -36,3 +36,31 @@ import Testing
         #expect(LinkPolicy.target(of: "other.md", base: nil) == .blocked)
     }
 }
+
+/// A link that shows one address and leads to another is asked about
+/// (security review, issue #28).
+@Suite struct DeceptiveLinkTests {
+    @Test(arguments: [
+        ("https://bank.example", "https://evil.example"),
+        ("www.bank.example", "https://evil.example/login"),
+        ("bank.example/login", "http://bank.example.evil.example"),
+        ("https://a.example", "http://b.example"),
+    ])
+    func differentHostAsks(text: String, destination: String) {
+        #expect(LinkPolicy.isDeceptive(text: text, destination: destination))
+    }
+
+    @Test(arguments: [
+        ("https://bank.example/a", "https://bank.example/b"),
+        ("www.bank.example", "https://bank.example"),
+        ("Bank.Example", "https://bank.example."),
+        ("our bank", "https://evil.example"),
+        ("Docs", "https://docs.example"),
+        ("1.5", "https://evil.example"),
+        ("https://a.example", "mailto:a@b.example"),
+        ("https://a.example", "other.md"),
+    ])
+    func sameHostOrNoAddressDoesNot(text: String, destination: String) {
+        #expect(!LinkPolicy.isDeceptive(text: text, destination: destination))
+    }
+}

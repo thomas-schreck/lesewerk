@@ -256,8 +256,16 @@ struct RenderContext {
             case .underline(let i): out += build(i, intent: intent, strike: strike, underline: true)
             case .link(let i, let destination):
                 var a = build(i, intent: intent, strike: strike, underline: underline)
-                // Kept as written; the click goes through LinkPolicy.
-                if let destination, let url = URL(string: destination) { a.link = url }
+                // Kept as written; the click goes through LinkPolicy. A link
+                // whose text is another address than its target asks first.
+                if let destination, LinkPolicy.isDeceptive(text: i.plainText, destination: destination) {
+                    var confirm = URLComponents()
+                    confirm.scheme = ViewerModel.confirmScheme
+                    confirm.queryItems = [URLQueryItem(name: "shown", value: i.plainText), URLQueryItem(name: "to", value: destination)]
+                    a.link = confirm.url
+                } else if let destination, let url = URL(string: destination) {
+                    a.link = url
+                }
                 out += a
             case .image(let alt, let source):
                 var a = AttributedString("▢ " + L("Image not loaded: %@", alt.isEmpty ? (source ?? "") : alt))
