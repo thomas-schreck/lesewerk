@@ -31,20 +31,48 @@ final class ViewerModel: ObservableObject {
     private var contentHeight: CGFloat = 0
     private var noticeTask: Task<Void, Never>?
 
+    private var watcher: FileWatcher?
+
     init(data: Data, fileURL: URL?) {
         self.fileURL = fileURL
+        Task { await load(data) }
+        if let fileURL {
+            watcher = FileWatcher(url: fileURL) { [weak self] in self?.reload() }
+        }
+    }
+
+    deinit {
+        watcher?.stop()
+    }
+
+    private func load(_ data: Data) async {
+        let result = await Task.detached(priority: .userInitiated) { () -> Result<MarkdownDocument, MarkdownDocument.LoadError> in
+            Result { () throws(MarkdownDocument.LoadError) -> MarkdownDocument in try MarkdownDocument.load(data) }
+        }.value
+        switch result {
+        case .success(let document):
+            anchors = headingAnchors(in: document)
+            content = .document(document)
+        case .failure(.tooLarge(let bytes)):
+            let size: (Int) -> String = { ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file) }
+            content = .failed(L("The file is too large to show (%@, at most %@).", size(bytes), size(MarkdownDocument.maxBytes)))
+        }
+    }
+
+    /// The file changed on disk: show the new content at the same place and
+    /// refresh the search. An unreadable file (mid-save, deleted) keeps the
+    /// old content.
+    private func reload() {
+        guard let fileURL else { return }
+        let keep = offset
         Task {
-            let result = await Task.detached(priority: .userInitiated) { () -> Result<MarkdownDocument, MarkdownDocument.LoadError> in
-                Result { () throws(MarkdownDocument.LoadError) -> MarkdownDocument in try MarkdownDocument.load(data) }
-            }.value
-            switch result {
-            case .success(let document):
-                anchors = headingAnchors(in: document)
-                content = .document(document)
-            case .failure(.tooLarge(let bytes)):
-                let size: (Int) -> String = { ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file) }
-                content = .failed(L("The file is too large to show (%@, at most %@).", size(bytes), size(MarkdownDocument.maxBytes)))
+            guard let data = await Task.detached(operation: { try? Data(contentsOf: fileURL) }).value else { return }
+            await load(data)
+            if !activeQuery.isEmpty {
+                matches = document.map { matchingBlocks(in: $0, query: activeQuery) } ?? []
+                currentMatch = min(currentMatch, max(matches.count - 1, 0))
             }
+            position.scrollTo(y: keep)
         }
     }
 
