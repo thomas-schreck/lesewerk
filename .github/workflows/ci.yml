@@ -48,6 +48,12 @@ jobs:
           codesign --verify --strict dist/lesewerk.app
           codesign -d --entitlements - dist/lesewerk.app | grep -q com.apple.security.app-sandbox
           test -d dist/lesewerk.app/Contents/Resources/SwiftMath_SwiftMath.bundle
+          # The image decoder service: present, hardened, sandbox and nothing else.
+          xpc=dist/lesewerk.app/Contents/XPCServices/de.schreck-thomas.lesewerk.ImageDecoder.xpc
+          codesign --verify --strict "$xpc"
+          codesign -dv "$xpc" 2>&1 | grep -q 'flags=.*runtime'
+          ents=$(codesign -d --entitlements - --xml "$xpc" | plutil -convert json -o - -)
+          test "$ents" = '{"com.apple.security.app-sandbox":true}'
 
       # The release SBOM generator, checked on every change.
       - name: SBOM

@@ -42,4 +42,12 @@ import Testing
                 URL(fileURLWithPath: "/docs/guide/a.png"), URL(fileURLWithPath: "/docs/guide/sub/b.png"),
             ])
     }
+
+    @Test func localImagesInAlertsAndFootnotes() {
+        let doc = MarkdownDocument.parse("> [!NOTE]\n> ![n](n.png)\n\nText[^1]\n\n[^1]: ![f](f.png)\n")
+        #expect(
+            ImagePolicy.localImages(in: doc, base: base) == [
+                URL(fileURLWithPath: "/docs/guide/n.png"), URL(fileURLWithPath: "/docs/guide/f.png"),
+            ])
+    }
 }

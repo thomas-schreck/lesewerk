@@ -68,9 +68,9 @@ actor ImageLoader {
 
     private var cache: [URL: Outcome] = [:]
 
-    func load(_ url: URL) -> Outcome {
+    func load(_ url: URL) async -> Outcome {
         if let hit = cache[url] { return hit }
-        let outcome = decode(url)
+        let outcome = await decode(url)
         if case .noAccess = outcome { return outcome }
         if cache.count > 100 { cache.removeAll() }
         cache[url] = outcome
@@ -79,14 +79,94 @@ actor ImageLoader {
 
     func forget() { cache.removeAll() }
 
-    private func decode(_ url: URL) -> Outcome {
-        switch ImageDecoder.decode(url) {
-        case .success(let decoded): .image(decoded.image, size: decoded.size)
-        case .failure(.noAccess): .noAccess
-        case .failure(.notAFile): .failed(L("Not a file."))
-        case .failure(.tooLarge): .failed(L("The image is too large."))
-        case .failure(.unsupportedFormat): .failed(L("Only PNG, JPEG and GIF images are shown."))
-        case .failure(.unreadable): .failed(L("The image could not be read."))
+    /// Reads the file here (only this process may read it) with the cheap
+    /// checks that need no decoder, then lets the decoder service decode it.
+    private func decode(_ url: URL) async -> Outcome {
+        let result: Result<(CGImage, CGSize), ImageDecoder.Failure>
+        if let failure = Self.precheck(url) {
+            result = .failure(failure)
+        } else if let data = try? Data(contentsOf: url) {
+            result = ImagePolicy.format(of: data) == nil ? .failure(.unsupportedFormat) : await DecoderClient.decode(data)
+        } else {
+            result = .failure(.noAccess)
+        }
+        switch result {
+        case .success(let (image, size)): return .image(image, size: size)
+        case .failure(.noAccess): return .noAccess
+        case .failure(.notAFile): return .failed(L("Not a file."))
+        case .failure(.tooLarge): return .failed(L("The image is too large."))
+        case .failure(.unsupportedFormat): return .failed(L("Only PNG, JPEG and GIF images are shown."))
+        case .failure(.unreadable): return .failed(L("The image could not be read."))
+        case .failure(.decoderFailed): return .failed(L("The image decoder stopped."))
+        }
+    }
+
+    private static func precheck(_ url: URL) -> ImageDecoder.Failure? {
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path) else { return .noAccess }
+        guard attributes[.type] as? FileAttributeType == .typeRegular else { return .notAFile }
+        guard ((attributes[.size] as? NSNumber)?.intValue ?? 0) <= ImagePolicy.maxFileBytes else { return .tooLarge }
+        return nil
+    }
+}
+
+/// Talks to the image decoder service (LesewerkImageDecoder), one connection
+/// per image. A crash, a timeout or an answer that is not a valid bitmap
+/// counts as a failure of this image only.
+enum DecoderClient {
+    static let serviceName = "de.schreck-thomas.lesewerk.ImageDecoder"
+    static let timeout: Duration = .seconds(10)
+
+    /// Resumes the continuation once, whichever answer comes first.
+    private final class Once: @unchecked Sendable {
+        private let lock = NSLock()
+        private var continuation: CheckedContinuation<Result<(CGImage, CGSize), ImageDecoder.Failure>, Never>?
+        let connection: NSXPCConnection
+
+        init(_ continuation: CheckedContinuation<Result<(CGImage, CGSize), ImageDecoder.Failure>, Never>, _ connection: NSXPCConnection) {
+            self.continuation = continuation
+            self.connection = connection
+        }
+
+        func finish(_ result: Result<(CGImage, CGSize), ImageDecoder.Failure>) {
+            let c = lock.withLock { () -> CheckedContinuation<Result<(CGImage, CGSize), ImageDecoder.Failure>, Never>? in
+                defer { continuation = nil }
+                return continuation
+            }
+            guard let c else { return }
+            connection.invalidate()
+            c.resume(returning: result)
+        }
+    }
+
+    static func decode(_ data: Data) async -> Result<(CGImage, CGSize), ImageDecoder.Failure> {
+        await withCheckedContinuation { continuation in
+            let connection = NSXPCConnection(serviceName: serviceName)
+            connection.remoteObjectInterface = NSXPCInterface(with: ImageDecodingService.self)
+            let once = Once(continuation, connection)
+            connection.interruptionHandler = { once.finish(.failure(.decoderFailed)) }
+            connection.invalidationHandler = { once.finish(.failure(.decoderFailed)) }
+            connection.resume()
+            let proxy = connection.remoteObjectProxyWithErrorHandler { _ in once.finish(.failure(.decoderFailed)) }
+            guard let service = proxy as? ImageDecodingService else {
+                once.finish(.failure(.decoderFailed))
+                return
+            }
+            service.decode(data) { pixels, width, height, originalWidth, originalHeight, failure in
+                if let failure {
+                    once.finish(.failure(ImageDecoder.Failure(rawValue: failure) ?? .decoderFailed))
+                } else if let pixels, let image = Bitmap.image(rgba: pixels, width: width, height: height),
+                    originalWidth >= width, originalHeight >= height,
+                    originalWidth.multipliedReportingOverflow(by: originalHeight).partialValue <= ImagePolicy.maxPixels
+                {
+                    once.finish(.success((image, CGSize(width: originalWidth, height: originalHeight))))
+                } else {
+                    once.finish(.failure(.decoderFailed))
+                }
+            }
+            Task {
+                try? await Task.sleep(for: timeout)
+                once.finish(.failure(.decoderFailed))
+            }
         }
     }
 }

@@ -46,4 +46,5 @@ private let german: [String: String] = [
     "The image is too large.": "Das Bild ist zu groß.",
     "Only PNG, JPEG and GIF images are shown.": "Nur PNG-, JPEG- und GIF-Bilder werden gezeigt.",
     "The image could not be read.": "Das Bild konnte nicht gelesen werden.",
+    "The image decoder stopped.": "Der Bilddecoder hat abgebrochen.",
 ]

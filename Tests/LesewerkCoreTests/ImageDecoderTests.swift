@@ -115,6 +115,31 @@ import Testing
     }
 }
 
+/// Pixels cross from the decoder process to the app as plain bytes; the app
+/// must not trust them.
+@Suite struct BitmapTests {
+    @Test func roundTrip() throws {
+        let decoded = try ImageDecoder.decode(
+            Data(
+                base64Encoded:
+                    "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVR4nGNgYPj/n4GBgYGJgYGBgQEAH/QD/b5dh2YAAAAASUVORK5CYII=")!
+        ).get()
+        let pixels = try #require(Bitmap.rgba(of: decoded.image))
+        #expect(pixels.count == 2 * 2 * 4)
+        #expect(Bitmap.image(rgba: pixels, width: 2, height: 2)?.width == 2)
+    }
+
+    @Test func hostileAnswersAreRefused() {
+        let four = Data(count: 16)
+        #expect(Bitmap.image(rgba: four, width: 2, height: 3) == nil)  // too few bytes
+        #expect(Bitmap.image(rgba: four + Data(count: 1), width: 2, height: 2) == nil)  // too many
+        #expect(Bitmap.image(rgba: four, width: 0, height: 4) == nil)
+        #expect(Bitmap.image(rgba: four, width: -2, height: -2) == nil)
+        #expect(Bitmap.image(rgba: Data(count: 4), width: ImagePolicy.maxDecodedSide + 1, height: 1) == nil)
+        #expect(Bitmap.image(rgba: Data(), width: Int.max, height: 2) == nil)
+    }
+}
+
 extension Result where Failure == ImageDecoder.Failure {
     fileprivate var failure: ImageDecoder.Failure? {
         if case .failure(let f) = self { return f }

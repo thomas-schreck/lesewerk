@@ -81,14 +81,15 @@ public enum ImagePolicy {
             for node in nodes {
                 switch node {
                 case .heading(_, let i), .paragraph(let i): visit(i)
-                case .quote(let n): visit(n)
+                case .quote(let n), .alert(_, let n): visit(n)
+                case .footnotes(let notes): notes.forEach { visit($0.blocks) }
                 case .list(_, let items): items.forEach { visit($0.blocks) }
                 case .table(let t): (t.header + t.rows.flatMap { $0 }).forEach(visit)
                 case .definitions(let defs):
                     defs.forEach {
                         visit($0.term); visit($0.descriptions)
                     }
-                case .code, .html, .rule: break
+                case .code, .html, .rule, .math, .diagram: break
                 }
             }
         }
