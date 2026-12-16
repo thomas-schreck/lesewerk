@@ -47,7 +47,9 @@ jobs:
           make app VERSION=0.0.0-ci
           codesign --verify --strict dist/lesewerk.app
           codesign -d --entitlements - dist/lesewerk.app | grep -q com.apple.security.app-sandbox
-          test -d dist/lesewerk.app/Contents/Resources/SwiftMath_SwiftMath.bundle
+          # Only the math font in use, with its license.
+          fonts=dist/lesewerk.app/Contents/Resources/SwiftMath_SwiftMath.bundle/Contents/Resources/mathFonts.bundle
+          test "$(LC_ALL=C ls "$fonts" | tr '\n' ' ')" = "GUST-FONT-LICENSE.txt LICENSE latinmodern-math.otf latinmodern-math.plist "
           # The image decoder service: present, hardened, sandbox and nothing else.
           xpc=dist/lesewerk.app/Contents/XPCServices/de.schreck-thomas.lesewerk.ImageDecoder.xpc
           codesign --verify --strict "$xpc"

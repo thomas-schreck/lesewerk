@@ -37,6 +37,7 @@ vendor-check:
 
 # App-Bundle von Hand zusammensetzen und ad-hoc signieren (wie hexwerk):
 # Hardened Runtime ohne Ausnahmen, App Sandbox (Resources/lesewerk.entitlements).
+MATHFONTS = $(APP)/Contents/Resources/SwiftMath_SwiftMath.bundle/Contents/Resources/mathFonts.bundle
 XPC = $(APP)/Contents/XPCServices/de.schreck-thomas.lesewerk.ImageDecoder.xpc
 
 app: build
@@ -52,6 +53,9 @@ app: build
 	# Resource bundles of packages (SwiftMath's fonts). Their accessor looks in
 	# Contents/Resources and stops the app if the bundle is missing.
 	cp -R .build/release/*.bundle $(APP)/Contents/Resources/
+	# SwiftMath loads its fonts one at a time, by name, and lesewerk uses only
+	# the default, Latin Modern Math: the other 12 fonts (about 6 MB) go.
+	find $(MATHFONTS) -type f ! -name 'latinmodern-math.*' ! -name 'GUST-FONT-LICENSE.txt' ! -name LICENSE -delete
 	cp THIRD_PARTY_NOTICES.md LICENSE $(APP)/Contents/Resources/
 	cp Resources/AppIcon.icns $(APP)/Contents/Resources/AppIcon.icns
 	# Image decoder service: its own sandbox without file or network access,
