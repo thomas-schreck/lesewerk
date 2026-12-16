@@ -44,6 +44,20 @@ struct NodeView: View {
             Divider().padding(.vertical, 6)
         case .table(let table):
             TableView(table: table, ctx: ctx)
+        case .alert(let kind, let nodes):
+            AlertView(kind: kind, nodes: nodes, ctx: ctx)
+        case .footnotes(let notes):
+            VStack(alignment: .leading, spacing: 8) {
+                Divider().padding(.vertical, 6)
+                ForEach(notes.indices, id: \.self) { i in
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        SwiftUI.Text("\(notes[i].number).").monospacedDigit().foregroundStyle(.secondary)
+                            .frame(minWidth: 20, alignment: .trailing)
+                        NodesView(nodes: notes[i].blocks, ctx: ctx, spacing: 6)
+                    }
+                    .font(.system(size: 13))
+                }
+            }
         case .definitions(let definitions):
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(definitions.indices, id: \.self) { i in
@@ -51,6 +65,54 @@ struct NodeView: View {
                     NodesView(nodes: definitions[i].descriptions, ctx: ctx).padding(.leading, 20)
                 }
             }
+        }
+    }
+}
+
+/// GitHub's alert boxes: colored bar, icon and title, then the content.
+struct AlertView: View {
+    let kind: AlertKind
+    let nodes: [Node]
+    let ctx: RenderContext
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            RoundedRectangle(cornerRadius: 1.5).fill(color).frame(width: 3)
+            VStack(alignment: .leading, spacing: 8) {
+                Label(title, systemImage: icon).font(.system(size: 15, weight: .semibold)).foregroundStyle(color)
+                NodesView(nodes: nodes, ctx: ctx)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var color: Color {
+        switch kind {
+        case .note: .blue
+        case .tip: .green
+        case .important: .purple
+        case .warning: .orange
+        case .caution: .red
+        }
+    }
+
+    private var icon: String {
+        switch kind {
+        case .note: "info.circle"
+        case .tip: "lightbulb"
+        case .important: "exclamationmark.bubble"
+        case .warning: "exclamationmark.triangle"
+        case .caution: "exclamationmark.octagon"
+        }
+    }
+
+    private var title: String {
+        switch kind {
+        case .note: L("Note")
+        case .tip: L("Tip")
+        case .important: L("Important")
+        case .warning: L("Warning")
+        case .caution: L("Caution")
         }
     }
 }
@@ -176,6 +238,12 @@ struct RenderContext {
                 out += a
             case .lineBreak:
                 out += AttributedString("\n")
+            case .footnote(let number, let label):
+                var a = AttributedString("[\(number)]")
+                a.font = .system(size: 11)
+                a.baselineOffset = 5
+                a.link = URL(string: "#fn-" + (label.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""))
+                out += a
             }
         }
         return out

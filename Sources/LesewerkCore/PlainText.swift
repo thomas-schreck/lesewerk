@@ -5,8 +5,11 @@ extension Node {
         switch self {
         case .heading(_, let inline), .paragraph(let inline):
             return inline.plainText
-        case .quote(let nodes):
+        case .quote(let nodes), .alert(_, let nodes):
             return nodes.map(\.plainText).joined(separator: "\n")
+        case .footnotes(let notes):
+            return notes.map { ["\($0.number)."] + $0.blocks.map(\.plainText) }.map { $0.joined(separator: " ") }
+                .joined(separator: "\n")
         case .list(_, let items):
             return items.map { $0.blocks.map(\.plainText).joined(separator: "\n") }.joined(separator: "\n")
         case .code(_, let text), .html(let text):
@@ -30,6 +33,7 @@ extension Array where Element == Span {
             case .emphasis(let i), .strong(let i), .strikethrough(let i), .underline(let i), .link(let i, _): return i.plainText
             case .image(let alt, _): return alt
             case .lineBreak: return " "
+            case .footnote(let number, _): return "[\(number)]"
             }
         }.joined()
     }

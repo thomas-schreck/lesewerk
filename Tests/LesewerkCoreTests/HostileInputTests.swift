@@ -69,7 +69,8 @@ import Testing
 func maxDepth(_ nodes: [Node]) -> Int {
     nodes.map { node -> Int in
         switch node {
-        case .quote(let n): 1 + maxDepth(n)
+        case .quote(let n), .alert(_, let n): 1 + maxDepth(n)
+        case .footnotes(let notes): 1 + (notes.map { maxDepth($0.blocks) }.max() ?? 0)
         case .list(_, let items): 1 + (items.map { maxDepth($0.blocks) }.max() ?? 0)
         case .definitions(let defs): 1 + (defs.map { maxDepth($0.descriptions) }.max() ?? 0)
         default: 1
@@ -89,7 +90,8 @@ func maxInlineDepth(_ nodes: [Node]) -> Int {
     return nodes.map { node -> Int in
         switch node {
         case .heading(_, let i), .paragraph(let i): depth(i)
-        case .quote(let n): maxInlineDepth(n)
+        case .quote(let n), .alert(_, let n): maxInlineDepth(n)
+        case .footnotes(let notes): notes.map { maxInlineDepth($0.blocks) }.max() ?? 0
         case .list(_, let items): items.map { maxInlineDepth($0.blocks) }.max() ?? 0
         case .table(let t): ([t.header] + t.rows).flatMap { $0 }.map(depth).max() ?? 0
         case .definitions(let defs): defs.map { max(depth($0.term), maxInlineDepth($0.descriptions)) }.max() ?? 0

@@ -23,4 +23,9 @@ private let german: [String: String] = [
     "The file is too large to show (%@, at most %@).": "Die Datei ist zu groß für die Anzeige (%@, höchstens %@).",
     "Image not loaded: %@": "Bild nicht geladen: %@",
     "Link blocked: %@": "Link blockiert: %@",
+    "Note": "Hinweis",
+    "Tip": "Tipp",
+    "Important": "Wichtig",
+    "Warning": "Warnung",
+    "Caution": "Vorsicht",
 ]
