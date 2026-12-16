@@ -50,9 +50,10 @@ A count works as in Vim: `5j`, `3 Ctrl-d`.
 
 lesewerk treats every file as hostile. The parser is pure Swift (no C
 Markdown library, no WebKit, no JavaScript), deep nesting and huge files are
-bounded, images are never loaded, links can only open web/mail URLs and
+bounded, remote images are never loaded and local ones only from folders you
+allow, after format and size checks; links can only open web/mail URLs and
 Markdown files, and the app runs in the App Sandbox with read-only access to
-the files you open and no network. Details, known gaps and how it is tested:
+the files and folders you open and no network. Details, known gaps and how it is tested:
 [SECURITY.md](SECURITY.md).
 
 ## Install
@@ -66,7 +67,10 @@ make install-app     # needs the Command Line Tools, no Xcode
 
 ## Limitations
 
-- Images show their alt text only (see SECURITY.md for why).
+- Local PNG, JPEG and GIF images are shown once you allow their folder
+  (lesewerk asks); remote images are never loaded (see SECURITY.md).
+- Images inside a line of text show their alt text; images in a paragraph
+  of their own are drawn.
 - No syntax highlighting in code blocks.
 - Links to other Markdown files open only if macOS lets the sandboxed app
   read them (usually: files opened before).

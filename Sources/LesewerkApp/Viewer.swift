@@ -41,12 +41,39 @@ struct Viewer: View {
                 OutlineView(entries: entries, selection: model.outlineSelection) { model.chooseOutline($0) }
             }
         }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if let folder = model.imageFolder {
+                HStack(spacing: 10) {
+                    Image(systemName: "photo")
+                    SwiftUI.Text(
+                        L(
+                            "This document shows images from “%@”.",
+                            folder.lastPathComponent.isEmpty ? folder.path : folder.lastPathComponent)
+                    )
+                    .lineLimit(1)
+                    Spacer()
+                    Button(L("Allow Folder…")) { model.allowImageFolder() }
+                    Button {
+                        model.imageFolder = nil
+                    } label: {
+                        Image(systemName: "xmark")
+                    }
+                    .buttonStyle(.borderless)
+                    .help(L("Not now"))
+                }
+                .font(.callout)
+                .padding(.horizontal, 12).padding(.vertical, 6)
+                .background(.bar)
+            }
+        }
         .onChange(of: model.searching) { _, searching in searchFocused = searching }
     }
 
     private func documentView(_ document: MarkdownDocument) -> some View {
-        let ctx = RenderContext(query: model.activeQuery, scale: TextScale.clamped(textScale), column: model.column) {
-            [weak model] overflow in
+        let ctx = RenderContext(
+            query: model.activeQuery, base: model.fileURL, imageEpoch: model.imageEpoch, scale: TextScale.clamped(textScale),
+            column: model.column
+        ) { [weak model] overflow in
             if let model, overflow > model.widestOverflow { model.widestOverflow = overflow }
         }
         return ScrollView {

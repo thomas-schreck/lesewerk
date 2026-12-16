@@ -19,6 +19,7 @@ let package = Package(
     platforms: [.macOS("26.0")],
     products: [
         .executable(name: "LesewerkApp", targets: ["LesewerkApp"]),
+        .executable(name: "LesewerkImageDecoder", targets: ["LesewerkImageDecoder"]),
         .library(name: "LesewerkCore", targets: ["LesewerkCore"]),
     ],
     dependencies: [
@@ -48,6 +49,10 @@ let package = Package(
                 .product(name: "BeautifulMermaid", package: "beautiful-mermaid-swift"),
             ]
         ),
+        // The image decoder service: ImageIO runs only here, in a sandbox
+        // without file or network access. `make app` puts it into
+        // lesewerk.app/Contents/XPCServices.
+        .executableTarget(name: "LesewerkImageDecoder", dependencies: ["LesewerkCore"]),
         .testTarget(
             name: "LesewerkCoreTests",
             dependencies: ["LesewerkCore"],

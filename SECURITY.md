@@ -63,11 +63,33 @@ Only the latest release and `main` receive security fixes.
   off the main thread, one at a time; the window never waits for them.
   Deep subgraph nesting, cycles, very long labels and garbage input were
   tried without a crash. Both packages are pinned in `Package.resolved`.
-- **No images, no network.** Images are never loaded: remote images would
-  tell a server that the document was opened (tracking pixels), and local
-  ones would run untrusted bytes through the system image decoders. The
-  view shows the alt text instead. Raw HTML is shown as source, never
-  interpreted.
+- **Local images only, after the user allows the folder.** Remote images
+  are never loaded: they would tell a server that the document was opened
+  (tracking pixels). Local images need read access the sandbox does not
+  give: the user allows a folder once in an open panel, and lesewerk keeps
+  a read-only security-scoped bookmark for it. Before ImageIO sees a file,
+  lesewerk checks that it is a regular file of at most 20 MiB, that
+  its first bytes are PNG, JPEG or GIF (not the file name; TIFF, HEIC, SVG,
+  PDF, WebP and the other formats the system decodes are refused), that
+  ImageIO detects the same type, and that the image has at most 50
+  megapixels, read from the header before decoding. It decodes scaled down
+  to 4096 pixels per side. Tests feed it a real
+  decompression bomb (a 64-megapixel PNG of a few KB), headers that claim
+  sizes which overflow, truncated and randomly corrupted files. Raw HTML is
+  shown as source, never interpreted.
+- **Images are decoded in a separate process.** ImageIO runs only in the
+  XPC service `LesewerkImageDecoder` inside the app bundle, whose sandbox
+  has no entitlement at all: it cannot read the user's files (not even the
+  opened document or the allowed folders) and has no network. The app reads
+  the file, runs the checks that need no decoder (regular file, size,
+  signature) and sends the bytes; the service sends back RGBA pixels. The
+  app does not trust that answer: width, height and byte count must match
+  exactly and stay within the limits, or the image is not shown. A crash or
+  no answer within 10 s fails only that image; the app keeps running and
+  launchd starts the service again for the next one. The service exits
+  after 20 s without work, so a later batch of images gets a fresh process.
+  CI checks that the service is in the bundle, signed with the Hardened
+  Runtime and has exactly the sandbox entitlement.
 - **Link policy** (`LinkPolicy`): a click opens `http`, `https` and `mailto`
   links in the default apps, opens Markdown files (`.md`, `.markdown`, ...)
   in lesewerk and jumps to `#anchors`. Everything else is blocked with a beep:
@@ -75,12 +97,20 @@ Only the latest release and `main` receive security fixes.
   scheme an installed app may handle.
 - **App Sandbox.** The app runs in the App Sandbox with exactly one
   entitlement besides the sandbox itself: read-only access to files the user
-  opens (`Resources/lesewerk.entitlements`). It has no network access, cannot
-  write files and cannot read other files, even ones next to the document.
+  opens (`Resources/lesewerk.entitlements`), and read-only bookmarks for
+  the folders the user allows for images. It has no network access, cannot
+  write files and cannot read other files, even ones next to the document,
+  unless the user allowed their folder.
 - **Hardened Runtime** without exceptions.
 
 ### Known gaps
 
+- The image decoder service lives for a batch of images, not for one: a
+  flaw exploited by one image could change the pixels of the images that
+  follow within 20 s. A process per image would need the service to exit
+  after each one, and launchd delays such restarts by about 10 s per image.
+  Like every sandboxed process, the service can read system files that are
+  readable by all (such as `/etc/hosts`), not user data.
 - Links to other Markdown files open only if the sandbox allows reading
   them, which in practice means files the user opened before; otherwise
   macOS shows an error. Granting folder access would widen the sandbox.

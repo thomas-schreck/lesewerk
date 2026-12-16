@@ -11,7 +11,7 @@ import Testing
 
     static func usedKeys() throws -> Set<String> {
         var keys = Set<String>()
-        let pattern = try NSRegularExpression(pattern: #"\bL\("((?:[^"\\]|\\.)*)""#)
+        let pattern = try NSRegularExpression(pattern: #"\bL\(\s*"((?:[^"\\]|\\.)*)""#)
         for dir in ["LesewerkCore", "LesewerkApp"] {
             let folder = sources.appendingPathComponent(dir)
             for file in try FileManager.default.contentsOfDirectory(atPath: folder.path) where file.hasSuffix(".swift") {

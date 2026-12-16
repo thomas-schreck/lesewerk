@@ -35,4 +35,16 @@ private let german: [String: String] = [
     "The diagram is empty.": "Das Diagramm ist leer.",
     "The diagram could not be drawn: %@": "Das Diagramm konnte nicht gezeichnet werden: %@",
     "The diagram is too large to draw.": "Das Diagramm ist zu groß zum Zeichnen.",
+    "Remote image not loaded: %@": "Bild aus dem Netz nicht geladen: %@",
+    "lesewerk may read the images in this folder and its subfolders.":
+        "lesewerk darf die Bilder in diesem Ordner und seinen Unterordnern lesen.",
+    "Allow": "Freigeben",
+    "Allow Folder…": "Ordner freigeben …",
+    "Not now": "Jetzt nicht",
+    "This document shows images from “%@”.": "Dieses Dokument zeigt Bilder aus „%@“.",
+    "Not a file.": "Keine Datei.",
+    "The image is too large.": "Das Bild ist zu groß.",
+    "Only PNG, JPEG and GIF images are shown.": "Nur PNG-, JPEG- und GIF-Bilder werden gezeigt.",
+    "The image could not be read.": "Das Bild konnte nicht gelesen werden.",
+    "The image decoder stopped.": "Der Bilddecoder hat abgebrochen.",
 ]

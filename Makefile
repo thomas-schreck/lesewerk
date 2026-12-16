@@ -14,6 +14,7 @@ test:
 
 build:
 	swift build -c release --product LesewerkApp
+	swift build -c release --product LesewerkImageDecoder
 
 # Tests with line coverage per module (Markdown table).
 coverage:
@@ -36,6 +37,8 @@ vendor-check:
 
 # App-Bundle von Hand zusammensetzen und ad-hoc signieren (wie hexwerk):
 # Hardened Runtime ohne Ausnahmen, App Sandbox (Resources/lesewerk.entitlements).
+XPC = $(APP)/Contents/XPCServices/de.schreck-thomas.lesewerk.ImageDecoder.xpc
+
 app: build
 	rm -rf $(APP)
 	mkdir -p $(APP)/Contents/MacOS $(APP)/Contents/Resources
@@ -51,6 +54,13 @@ app: build
 	cp -R .build/release/*.bundle $(APP)/Contents/Resources/
 	cp THIRD_PARTY_NOTICES.md LICENSE $(APP)/Contents/Resources/
 	cp Resources/AppIcon.icns $(APP)/Contents/Resources/AppIcon.icns
+	# Image decoder service: its own sandbox without file or network access,
+	# signed before the app that contains it.
+	mkdir -p $(XPC)/Contents/MacOS
+	cp Resources/ImageDecoder-Info.plist $(XPC)/Contents/Info.plist
+	/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $(VERSION)" -c "Set :CFBundleVersion $(BUILD)" $(XPC)/Contents/Info.plist
+	cp .build/release/LesewerkImageDecoder $(XPC)/Contents/MacOS/LesewerkImageDecoder
+	codesign --force --sign - --options runtime --entitlements Resources/imagedecoder.entitlements $(XPC)
 	codesign --force --sign - --options runtime --entitlements Resources/lesewerk.entitlements $(APP)
 	@echo "→ $(APP)"
 
