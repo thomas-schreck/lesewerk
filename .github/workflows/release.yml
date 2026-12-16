@@ -16,10 +16,6 @@ jobs:
       id-token: write        # build provenance
       attestations: write
     timeout-minutes: 45
-    env:
-      # EdDSA key that signs the update and the appcast (Sparkle); the app
-      # carries its public half (SUPublicEDKey).
-      SPARKLE_ED_KEY: ${{ secrets.SPARKLE_ED_KEY }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -41,6 +37,11 @@ jobs:
 
       # Sparkle appcast for this release (releases/latest/download/appcast.xml).
       - name: Appcast
+        env:
+          # EdDSA key that signs the update and the appcast; the app carries
+          # its public half (SUPublicEDKey). Only this step gets the secret,
+          # not the actions in the other steps of this job.
+          SPARKLE_ED_KEY: ${{ secrets.SPARKLE_ED_KEY }}
         run: |
           [ -n "$SPARKLE_ED_KEY" ] || { echo "SPARKLE_ED_KEY missing" >&2; exit 1; }
           v="${GITHUB_REF_NAME#v}"
