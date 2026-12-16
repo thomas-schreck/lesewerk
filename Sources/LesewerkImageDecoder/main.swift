@@ -24,7 +24,9 @@ final class Service: NSObject, ImageDecodingService {
     }
 }
 
-final class Delegate: NSObject, NSXPCListenerDelegate {
+// Sendable by hand: XPC calls the handlers on its own threads, and the
+// mutable state (connections, idle) is only touched on `queue`.
+final class Delegate: NSObject, NSXPCListenerDelegate, @unchecked Sendable {
     static let idleExit: DispatchTimeInterval = .seconds(20)
     private let queue = DispatchQueue(label: "lesewerk.imagedecoder.idle")
     private var connections = 0
