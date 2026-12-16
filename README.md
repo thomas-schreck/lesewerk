@@ -50,10 +50,10 @@ A count works as in Vim: `5j`, `3 Ctrl-d`.
 
 lesewerk treats every file as hostile. The parser is pure Swift (no C
 Markdown library, no WebKit, no JavaScript), deep nesting and huge files are
-bounded, remote images are never loaded and local ones only from folders you
-allow, after format and size checks; links can only open web/mail URLs and
+bounded, images from the web load only on request through a separate
+process, local ones only from folders you allow, after format and size checks; links can only open web/mail URLs and
 Markdown files, and the app runs in the App Sandbox with read-only access to
-the files and folders you open and no network. Details, known gaps and how it is tested:
+the files and folders you open and no network of its own. Details, known gaps and how it is tested:
 [SECURITY.md](SECURITY.md).
 
 ## Updates
@@ -65,8 +65,8 @@ of the latest release
 once a day and asks before installing a newer version. *lesewerk > Check for
 Updates…* checks at once. Updates and the appcast are signed (EdDSA) and
 verified before anything is installed; pre-releases are not offered. The
-download runs in Sparkle's own sandboxed service, the only part of lesewerk
-with network access. Local builds (a version with `+`) never check.
+download runs in Sparkle's own sandboxed service. Only release builds check;
+builds made with `make app` never do.
 
 ## Install
 
@@ -80,7 +80,8 @@ make install-app     # needs the Command Line Tools, no Xcode
 ## Limitations
 
 - Local PNG, JPEG and GIF images are shown once you allow their folder
-  (lesewerk asks); remote images are never loaded (see SECURITY.md).
+  (lesewerk asks); images from the web load only after "Load Images", per
+  window (see SECURITY.md).
 - Images inside a line of text show their alt text; images in a paragraph
   of their own are drawn.
 - No syntax highlighting in code blocks.

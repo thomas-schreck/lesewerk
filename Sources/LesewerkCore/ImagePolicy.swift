@@ -65,13 +65,22 @@ public enum ImagePolicy {
 
     /// The local images of a document, in order, without duplicates.
     public static func localImages(in document: MarkdownDocument, base: URL?) -> [URL] {
+        images(in: document, base: base) { if case .local(let url) = $0 { url } else { nil } }
+    }
+
+    /// The images from the web of a document, in order, without duplicates.
+    public static func remoteImages(in document: MarkdownDocument, base: URL?) -> [URL] {
+        images(in: document, base: base) { if case .remote(let url) = $0 { url } else { nil } }
+    }
+
+    private static func images(in document: MarkdownDocument, base: URL?, _ pick: (ImageSource) -> URL?) -> [URL] {
         var seen = Set<URL>()
         var out: [URL] = []
         func visit(_ inline: Inline) {
             for span in inline {
                 switch span {
                 case .image(_, let source):
-                    if case .local(let url) = self.source(of: source, base: base), seen.insert(url).inserted { out.append(url) }
+                    if let url = pick(self.source(of: source, base: base)), seen.insert(url).inserted { out.append(url) }
                 case .emphasis(let i), .strong(let i), .strikethrough(let i), .underline(let i), .link(let i, _): visit(i)
                 default: break
                 }

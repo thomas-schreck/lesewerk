@@ -104,6 +104,26 @@ actor ImageLoader {
 
     func forget() { cache.removeAll() }
 
+    /// An image from the web: the fetcher service downloads it, the decoder
+    /// service decodes it, as for local images. Only after the user asked.
+    func loadRemote(_ url: URL) async -> Outcome {
+        if let hit = cache[url] { return hit }
+        let outcome: Outcome
+        switch await FetcherClient.fetch(url) {
+        case .success(let data):
+            outcome = await Self.outcome(ImagePolicy.format(of: data) == nil ? .failure(.unsupportedFormat) : DecoderClient.decode(data))
+        case .failure(.notAllowed):
+            outcome = .failed(L("Only https addresses on the internet are loaded."))
+        case .failure(.tooLarge):
+            outcome = .failed(L("The image is too large."))
+        case .failure(.failed):
+            outcome = .failed(L("The image could not be downloaded."))
+        }
+        let cost = if case .image(let image, _) = outcome { image.bytesPerRow * image.height } else { 1 }
+        cache.insert(outcome, for: url, cost: cost)
+        return outcome
+    }
+
     /// Reads the file here (only this process may read it) with the cheap
     /// checks that need no decoder, then lets the decoder service decode it.
     private func decode(_ url: URL) async -> Outcome {
@@ -115,6 +135,10 @@ actor ImageLoader {
         } else {
             result = .failure(.noAccess)
         }
+        return Self.outcome(result)
+    }
+
+    private static func outcome(_ result: Result<(CGImage, CGSize), ImageDecoder.Failure>) -> Outcome {
         switch result {
         case .success(let (image, size)): return .image(image, size: size)
         case .failure(.noAccess): return .noAccess
@@ -134,34 +158,71 @@ actor ImageLoader {
     }
 }
 
+/// Resumes a continuation once, whichever answer of an XPC service comes
+/// first (reply, crash, timeout), and closes the connection.
+private final class Once<Value: Sendable>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<Value, Never>?
+    let connection: NSXPCConnection
+
+    init(_ continuation: CheckedContinuation<Value, Never>, _ connection: NSXPCConnection) {
+        self.continuation = continuation
+        self.connection = connection
+    }
+
+    func finish(_ result: Value) {
+        let c = lock.withLock { () -> CheckedContinuation<Value, Never>? in
+            defer { continuation = nil }
+            return continuation
+        }
+        guard let c else { return }
+        connection.invalidate()
+        c.resume(returning: result)
+    }
+}
+
+/// Talks to the image fetcher service (LesewerkImageFetcher), one
+/// connection per image.
+enum FetcherClient {
+    static let serviceName = "de.schreck-thomas.lesewerk.ImageFetcher"
+    /// A little more than the service's own limit.
+    static let timeout: Duration = .seconds(RemoteImage.timeout + 5)
+
+    static func fetch(_ url: URL) async -> Result<Data, RemoteImage.Failure> {
+        guard RemoteImage.mayFetch(url) else { return .failure(.notAllowed) }
+        return await withCheckedContinuation { continuation in
+            let connection = NSXPCConnection(serviceName: serviceName)
+            connection.remoteObjectInterface = NSXPCInterface(with: ImageFetchingService.self)
+            let once = Once(continuation, connection)
+            connection.interruptionHandler = { once.finish(.failure(.failed)) }
+            connection.invalidationHandler = { once.finish(.failure(.failed)) }
+            connection.resume()
+            let proxy = connection.remoteObjectProxyWithErrorHandler { _ in once.finish(.failure(.failed)) }
+            guard let service = proxy as? ImageFetchingService else {
+                once.finish(.failure(.failed))
+                return
+            }
+            service.fetch(url.absoluteString) { data, failure in
+                if let data, failure == nil, data.count <= RemoteImage.maxBytes {
+                    once.finish(.success(data))
+                } else {
+                    once.finish(.failure(failure.flatMap(RemoteImage.Failure.init(rawValue:)) ?? .failed))
+                }
+            }
+            Task {
+                try? await Task.sleep(for: timeout)
+                once.finish(.failure(.failed))
+            }
+        }
+    }
+}
+
 /// Talks to the image decoder service (LesewerkImageDecoder), one connection
 /// per image. A crash, a timeout or an answer that is not a valid bitmap
 /// counts as a failure of this image only.
 enum DecoderClient {
     static let serviceName = "de.schreck-thomas.lesewerk.ImageDecoder"
     static let timeout: Duration = .seconds(10)
-
-    /// Resumes the continuation once, whichever answer comes first.
-    private final class Once: @unchecked Sendable {
-        private let lock = NSLock()
-        private var continuation: CheckedContinuation<Result<(CGImage, CGSize), ImageDecoder.Failure>, Never>?
-        let connection: NSXPCConnection
-
-        init(_ continuation: CheckedContinuation<Result<(CGImage, CGSize), ImageDecoder.Failure>, Never>, _ connection: NSXPCConnection) {
-            self.continuation = continuation
-            self.connection = connection
-        }
-
-        func finish(_ result: Result<(CGImage, CGSize), ImageDecoder.Failure>) {
-            let c = lock.withLock { () -> CheckedContinuation<Result<(CGImage, CGSize), ImageDecoder.Failure>, Never>? in
-                defer { continuation = nil }
-                return continuation
-            }
-            guard let c else { return }
-            connection.invalidate()
-            c.resume(returning: result)
-        }
-    }
 
     static func decode(_ data: Data) async -> Result<(CGImage, CGSize), ImageDecoder.Failure> {
         await withCheckedContinuation { continuation in
@@ -217,12 +278,22 @@ struct ImageBlockView: View {
             let result = await ImageLoader.shared.load(url)
             if key == self.key { outcome = result }
         }
+
+        func loadRemote(_ url: URL) async {
+            let key = url.absoluteString
+            guard key != self.key else { return }
+            self.key = key
+            let result = await ImageLoader.shared.loadRemote(url)
+            if key == self.key { outcome = result }
+        }
     }
 
     var body: some View {
         switch ImagePolicy.source(of: source, base: ctx.base) {
         case .local(let url):
             content(url).task(id: "\(ctx.imageEpoch)|\(url.path)") { await loader.load(url, epoch: ctx.imageEpoch) }
+        case .remote(let url) where ctx.remoteImages:
+            content(url).task(id: url.absoluteString) { await loader.loadRemote(url) }
         case .remote:
             placeholder(L("Remote image not loaded: %@", label))
         case .invalid:

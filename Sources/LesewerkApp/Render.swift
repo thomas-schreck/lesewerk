@@ -211,6 +211,8 @@ struct RenderContext {
     var base: URL?
     /// Changes when the user allows a folder, so images load again.
     var imageEpoch = 0
+    /// The user asked to load this document's images from the web.
+    var remoteImages = false
     /// Text size factor (⌘+ / ⌘-), see TextScale.
     var scale: CGFloat = 1
 

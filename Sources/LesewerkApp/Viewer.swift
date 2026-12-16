@@ -66,13 +66,33 @@ struct Viewer: View {
                 .padding(.horizontal, 12).padding(.vertical, 6)
                 .background(.bar)
             }
+            if model.remoteImages == .offered {
+                HStack(spacing: 10) {
+                    Image(systemName: "network")
+                    SwiftUI.Text(L("This document has images from the web. Loading them tells their servers that you opened it."))
+                        .lineLimit(2)
+                    Spacer()
+                    Button(L("Load Images")) { model.remoteImages = .allowed }
+                    Button {
+                        model.remoteImages = .declined
+                    } label: {
+                        Image(systemName: "xmark")
+                    }
+                    .buttonStyle(.borderless)
+                    .help(L("Not now"))
+                }
+                .font(.callout)
+                .padding(.horizontal, 12).padding(.vertical, 6)
+                .background(.bar)
+            }
         }
         .onChange(of: model.searching) { _, searching in searchFocused = searching }
     }
 
     private func documentView(_ document: MarkdownDocument) -> some View {
         let ctx = RenderContext(
-            query: model.activeQuery, base: model.fileURL, imageEpoch: model.imageEpoch, scale: TextScale.clamped(textScale),
+            query: model.activeQuery, base: model.fileURL, imageEpoch: model.imageEpoch,
+            remoteImages: model.remoteImages == .allowed, scale: TextScale.clamped(textScale),
             column: model.column
         ) { [weak model] overflow in
             if let model, overflow > model.widestOverflow { model.widestOverflow = overflow }
