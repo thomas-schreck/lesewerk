@@ -13,12 +13,12 @@ struct NodeView: View {
         case .heading(let level, let inline):
             VStack(alignment: .leading, spacing: 6) {
                 SwiftUI.Text(ctx.attributed(inline))
-                    .font(.system(size: [30, 24, 20, 17, 15, 14][level - 1], weight: .semibold))
+                    .font(.system(size: ctx.size([30, 24, 20, 17, 15, 14][level - 1]), weight: .semibold))
                     .padding(.top, level <= 2 ? 10 : 4)
                 if level <= 2 { Divider() }
             }
         case .paragraph(let inline):
-            SwiftUI.Text(ctx.attributed(inline)).font(.system(size: 15)).lineSpacing(3)
+            SwiftUI.Text(ctx.attributed(inline)).font(.system(size: ctx.size(15))).lineSpacing(3 * ctx.scale)
         case .quote(let nodes):
             HStack(alignment: .top, spacing: 12) {
                 RoundedRectangle(cornerRadius: 1.5).fill(Color.secondary.opacity(0.4)).frame(width: 3)
@@ -34,7 +34,7 @@ struct NodeView: View {
         case .code(_, let text), .html(let text):
             ScrollView(.horizontal, showsIndicators: false) {
                 SwiftUI.Text(ctx.highlighted(AttributedString(text)))
-                    .font(.system(size: 13, design: .monospaced))
+                    .font(.system(size: ctx.size(13), design: .monospaced))
                     .fixedSize()
                     .padding(12)
             }
@@ -56,7 +56,7 @@ struct NodeView: View {
                             .frame(minWidth: 20, alignment: .trailing)
                         NodesView(nodes: notes[i].blocks, ctx: ctx, spacing: 6)
                     }
-                    .font(.system(size: 13))
+                    .font(.system(size: ctx.size(13)))
                 }
             }
         case .definitions(let definitions):
@@ -80,7 +80,7 @@ struct AlertView: View {
         HStack(alignment: .top, spacing: 12) {
             RoundedRectangle(cornerRadius: 1.5).fill(color).frame(width: 3)
             VStack(alignment: .leading, spacing: 8) {
-                Label(title, systemImage: icon).font(.system(size: 15, weight: .semibold)).foregroundStyle(color)
+                Label(title, systemImage: icon).font(.system(size: ctx.size(15), weight: .semibold)).foregroundStyle(color)
                 NodesView(nodes: nodes, ctx: ctx)
             }
         }
@@ -175,7 +175,7 @@ struct TableView: View {
         GridRow {
             ForEach(cells.indices, id: \.self) { c in
                 SwiftUI.Text(ctx.attributed(cells[c]))
-                    .font(.system(size: 14, weight: bold ? .semibold : .regular))
+                    .font(.system(size: ctx.size(14), weight: bold ? .semibold : .regular))
                     .padding(.horizontal, 10).padding(.vertical, 5)
                     .gridColumnAlignment(alignment(c))
             }
@@ -194,6 +194,10 @@ struct TableView: View {
 /// Inline spans to AttributedString, plus highlighting of the search term.
 struct RenderContext {
     let query: String
+    /// Text size factor (⌘+ / ⌘-), see TextScale.
+    var scale: CGFloat = 1
+
+    func size(_ points: CGFloat) -> CGFloat { (points * scale).rounded() }
     /// Sideways offset for wide blocks ("h"/"l"), shared by all of them.
     var column: CGFloat = 0
     /// Wide blocks report how far they can scroll sideways.

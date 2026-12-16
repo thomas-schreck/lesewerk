@@ -29,4 +29,7 @@ private let german: [String: String] = [
     "Warning": "Warnung",
     "Caution": "Vorsicht",
     "No headings": "Keine Überschriften",
+    "Bigger": "Größer",
+    "Smaller": "Kleiner",
+    "Actual Size": "Originalgröße",
 ]

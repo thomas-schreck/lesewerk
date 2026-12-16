@@ -39,6 +39,7 @@ no themes.
 | `n` / `N` | next / previous match (reversed after `?`) |
 | `Esc` | clear the search |
 | `q` | close the window |
+| `⌘+` / `⌘-` / `⌘0` | text bigger / smaller / actual size (all windows, remembered) |
 
 A count works as in Vim: `5j`, `3 Ctrl-d`.
 
