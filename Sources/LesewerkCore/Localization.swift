@@ -37,8 +37,8 @@ private let german: [String: String] = [
     "The diagram could not be drawn: %@": "Das Diagramm konnte nicht gezeichnet werden: %@",
     "The diagram is too large to draw.": "Das Diagramm ist zu groß zum Zeichnen.",
     "Remote image not loaded: %@": "Bild aus dem Netz nicht geladen: %@",
-    "lesewerk may read the images in this folder and its subfolders.":
-        "lesewerk darf die Bilder in diesem Ordner und seinen Unterordnern lesen.",
+    "lesewerk may read the images and Markdown files in this folder and its subfolders.":
+        "lesewerk darf die Bilder und Markdown-Dateien in diesem Ordner und seinen Unterordnern lesen.",
     "Allow": "Freigeben",
     "Allow Folder…": "Ordner freigeben …",
     "Not now": "Jetzt nicht",
@@ -46,7 +46,7 @@ private let german: [String: String] = [
     "The link shows “%@” but leads to %@.": "Der Link zeigt „%@“, führt aber zu %@.",
     "Cancel": "Abbrechen",
     "Open Link": "Link öffnen",
-    "Remove Image Folder Access": "Bildordner-Freigaben entfernen",
+    "Remove Folder Access": "Ordner-Freigaben entfernen",
     "This document shows images from “%@”.": "Dieses Dokument zeigt Bilder aus „%@“.",
     "Not a file.": "Keine Datei.",
     "The image is too large.": "Das Bild ist zu groß.",

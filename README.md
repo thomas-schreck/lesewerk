@@ -84,8 +84,6 @@ make install-app     # needs the Command Line Tools, no Xcode
 - Images inside a line of text show their alt text; images in a paragraph
   of their own are drawn.
 - No syntax highlighting in code blocks.
-- Links to other Markdown files open only if macOS lets the sandboxed app
-  read them (usually: files opened before).
 
 ## Contributing
 

@@ -292,9 +292,7 @@ final class ViewerModel: ObservableObject {
         case .external(let url):
             NSWorkspace.shared.open(url)
         case .markdown(let url):
-            NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, error in
-                if let error { NSApp.presentError(error) }
-            }
+            Task { await openMarkdown(url) }
         case .anchor(let anchor):
             if let index = anchors[anchor.lowercased()] { scrollToBlock(index) }
         case .blocked:
@@ -318,6 +316,23 @@ final class ViewerModel: ObservableObject {
         alert.addButton(withTitle: L("Cancel"))
         alert.addButton(withTitle: L("Open Link"))
         if alert.runModal() == .alertSecondButtonReturn { open(to) }
+    }
+
+    /// Opens a linked Markdown file. If the sandbox does not allow it yet,
+    /// a folder the user allowed may (the same grants as for images), or
+    /// lesewerk offers its folder under the rules of ImagePolicy.folderToOffer.
+    private func openMarkdown(_ url: URL) async {
+        if !FileManager.default.isReadableFile(atPath: url.path), let fileURL {
+            FolderAccess.shared.open(for: url)
+            if !FileManager.default.isReadableFile(atPath: url.path),
+                let folder = ImagePolicy.folderToOffer(document: fileURL, unreadable: [url], home: FolderAccess.home)
+            {
+                guard await FolderAccess.shared.ask(suggesting: folder) else { return }
+            }
+        }
+        NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, error in
+            if let error { NSApp.presentError(error) }
+        }
     }
 
     func show(_ message: String) {

@@ -79,8 +79,10 @@ Only the latest release and `main` receive security fixes.
   image paths, so it does not choose the folder: lesewerk never offers the
   home folder or one above it, a folder right below the root, or a hidden
   folder or ~/Library (unless the document is in it); images there stay
-  unloaded, and the offer shows the full path. "Remove Image Folder
-  Access" in the app menu takes every grant back. Before ImageIO sees a file,
+  unloaded, and the offer shows the full path. The same grants, and the
+  same rules, let a link open another Markdown file: lesewerk asks for its
+  folder when the link is clicked. "Remove Folder Access" in the app menu
+  takes every grant back. Before ImageIO sees a file,
   lesewerk checks that it is a regular file of at most 20 MiB, that
   its first bytes are PNG, JPEG or GIF (not the file name; TIFF, HEIC, SVG,
   PDF, WebP and the other formats the system decodes are refused), that
@@ -145,9 +147,6 @@ Only the latest release and `main` receive security fixes.
   after each one, and launchd delays such restarts by about 10 s per image.
   Like every sandboxed process, the service can read system files that are
   readable by all (such as `/etc/hosts`), not user data.
-- Links to other Markdown files open only if the sandbox allows reading
-  them, which in practice means files the user opened before; otherwise
-  macOS shows an error. Granting folder access would widen the sandbox.
 - SwiftUI and AppKit draw the text; their text layout and the system fonts
   are Apple's code (C, C++ and Objective-C) and out of reach of this
   project.
