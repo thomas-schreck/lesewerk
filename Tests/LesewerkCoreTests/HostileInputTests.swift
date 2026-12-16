@@ -1,5 +1,6 @@
 import Foundation
 import LesewerkCore
+import MarkdownKit
 import Testing
 
 /// Inputs built to break a Markdown viewer: extreme nesting (stack overflow
@@ -38,6 +39,15 @@ import Testing
         let source = String(repeating: "[", count: n) + "x" + String(repeating: "](u)", count: n)
         let doc = timed { MarkdownDocument.parse(source) }
         #expect(maxInlineDepth(doc.blocks) <= MarkdownDocument.maxInlineDepth + 1)
+    }
+
+    /// Patterns the parser handled in quadratic time (security review,
+    /// issue #25): 80,000 characters of `[a](` took 99 s. Linear, 256 KiB take
+    /// about 1.5 s in a debug build.
+    @Test(arguments: ["[a](", "[a](x (", "[a](<", "![a](", "[a](x \"", "$$a$$ ", "$a$ "])
+    func parserStaysLinear(unit: String) {
+        let source = String(repeating: unit, count: (256 << 10) / unit.utf8.count)
+        timed(limit: 5) { _ = MathMarkdownParser.standard.parse(source) }
     }
 
     @Test func manyUnmatchedDelimiters() {

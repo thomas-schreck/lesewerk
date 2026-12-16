@@ -262,6 +262,69 @@
    /// The formula as it was written, including its delimiters.
    public var rawDescription: String {
      return self.source
+--- a/Math/MathTransformer.swift
++++ b/Math/MathTransformer.swift
+@@ -131,12 +131,15 @@
+         continue
+       }
+       var plainStart = max(fragmentStart, skipUntil)
++      // Offsets only grow within a fragment: walk the string index along instead of counting
++      // from its start for every formula, which is quadratic for many formulas in one text.
++      var cursor = Cursor(str)
+       while true {
+         if next < matches.count && matches[next].start < fragmentEnd {
+           let match = matches[next]
+           if plainStart < match.start {
+-            res.append(fragment: .text(Self.slice(str, plainStart - fragmentStart,
+-                                                  match.start - fragmentStart)))
++            res.append(fragment: .text(cursor.slice(plainStart - fragmentStart,
++                                                    match.start - fragmentStart)))
+           }
+           res.append(fragment: .custom(MathFragment(tex: match.tex,
+                                                     display: match.display,
+@@ -149,8 +152,8 @@
+           }
+         } else {
+           if plainStart < fragmentEnd {
+-            res.append(fragment: .text(Self.slice(str, plainStart - fragmentStart,
+-                                                  fragmentEnd - fragmentStart)))
++            res.append(fragment: .text(cursor.slice(plainStart - fragmentStart,
++                                                    fragmentEnd - fragmentStart)))
+           }
+           break
+         }
+@@ -159,11 +162,26 @@
+     return res
+   }
+ 
+-  /// Returns the part of `str` between the character offsets `from` and `to`.
+-  private static func slice(_ str: Substring, _ from: Int, _ to: Int) -> Substring {
+-    let start = str.index(str.startIndex, offsetBy: from)
+-    let end = str.index(start, offsetBy: to - from)
+-    return str[start..<end]
++  /// Slices a string at character offsets which never decrease, moving an index along.
++  private struct Cursor {
++    let str: Substring
++    var index: Substring.Index
++    var offset = 0
++
++    init(_ str: Substring) {
++      self.str = str
++      self.index = str.startIndex
++    }
++
++    /// Returns the part of `str` between the character offsets `from` and `to`; `from` must not
++    /// be smaller than the `to` of the previous call.
++    mutating func slice(_ from: Int, _ to: Int) -> Substring {
++      let start = self.str.index(self.index, offsetBy: from - self.offset)
++      let end = self.str.index(start, offsetBy: to - from)
++      self.index = end
++      self.offset = to
++      return self.str[start..<end]
++    }
+   }
+ 
+   /// Finds the formulas in `chars`, from left to right. `isText` tells which characters are
 --- a/Parser/BlockParser.swift
 +++ b/Parser/BlockParser.swift
 @@ -179,10 +179,11 @@
@@ -295,3 +358,29 @@
    fileprivate var index: String.Index?
    fileprivate var container: Container
    fileprivate var currentContainer: Container
+--- a/Parser/LinkTransformer.swift
++++ b/Parser/LinkTransformer.swift
+@@ -290,6 +290,12 @@
+           switch fragment {
+             case .delimiter("(", _, _):
+               open += 1
++              // CommonMark implementations limit the nesting of parentheses in a
++              // destination (cmark: 32). Without a limit, every `[a](` in a text
++              // like `[a]([a]([a](…` scans the rest of the text: quadratic.
++              if open > 32 {
++                return nil
++              }
+             case .delimiter(")", _, _):
+               open -= 1
+               if open < 0 {
+@@ -365,6 +371,10 @@
+       switch fragment {
+         case .delimiter(ch, _, _):
+           return title
++        // A title in parentheses cannot contain an unescaped `(` (CommonMark). This also
++        // keeps `[a](x (` repeated from scanning the rest of the text for every link.
++        case .delimiter("(", _, let type) where ch == ")" && !type.contains(.escaped):
++          return nil
+         default:
+           title += fragment.description
+       }
