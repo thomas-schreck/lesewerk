@@ -30,6 +30,7 @@ private let german: [String: String] = [
     "Caution": "Vorsicht",
     "No headings": "Keine Überschriften",
     "Bigger": "Größer",
+    "Check for Updates…": "Nach Updates suchen …",
     "Smaller": "Kleiner",
     "Actual Size": "Originalgröße",
     "The diagram is empty.": "Das Diagramm ist leer.",

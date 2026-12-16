@@ -37,6 +37,14 @@ PACKAGES = {
         "copyright": "Copyright (c) Kiel University and others (Eclipse Layout Kernel, ported to Swift)",
         "comment": "Linked unchanged; source: https://github.com/lukilabs/elk-swift (see THIRD_PARTY_NOTICES.md).",
     },
+    "sparkle": {
+        "name": "Sparkle",
+        "supplier": "Organization: sparkle-project",
+        "license": "MIT AND BSD-2-Clause AND Zlib",
+        "copyright": "Copyright (c) 2006-2013 Andy Matuschak and others (see THIRD_PARTY_NOTICES.md)",
+        "comment": "Sparkle.framework with its XPC services, embedded in the app for updates; includes "
+        "bsdiff (BSD-2-Clause), sais-lite (MIT) and Ed25519 (Zlib).",
+    },
     "swiftmath": {
         "name": "SwiftMath",
         "supplier": "Person: Michael Griebling",

@@ -91,5 +91,24 @@
 			</dict>
 		</dict>
 	</array>
+	<!-- Sparkle updates: the appcast of the latest release, signed like
+	     every update with the EdDSA key whose public half is below. The
+	     downloader and installer run as Sparkle's XPC services, so the
+	     sandboxed app needs no network access. Without SUEnableAutomaticChecks
+	     Sparkle asks once whether to check automatically. -->
+	<key>SUFeedURL</key>
+	<string>https://github.com/thomas-schreck/lesewerk/releases/latest/download/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>vYVHPBVkmClClz3mRTv2Hiy7+vU4ZsNOy+BIysReT8s=</string>
+	<key>SURequireSignedFeed</key>
+	<true/>
+	<key>SUVerifyUpdateBeforeExtraction</key>
+	<true/>
+	<key>SUEnableSystemProfiling</key>
+	<false/>
+	<key>SUEnableInstallerLauncherService</key>
+	<true/>
+	<key>SUEnableDownloaderService</key>
+	<true/>
 </dict>
 </plist>

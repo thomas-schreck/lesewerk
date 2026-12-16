@@ -29,11 +29,16 @@ struct MarkdownFile: FileDocument {
 
 @main
 struct LesewerkApp: App {
+    init() { _ = Updates.controller }
+
     var body: some Scene {
         DocumentGroup(viewing: MarkdownFile.self) { file in
             Viewer(data: file.document.data, fileURL: file.fileURL)
         }
-        .commands { TextSizeCommands() }
+        .commands {
+            UpdateCommands()
+            TextSizeCommands()
+        }
     }
 }
 

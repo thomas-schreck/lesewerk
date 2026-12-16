@@ -29,6 +29,9 @@ let package = Package(
         // Draws Mermaid diagrams natively (no WebView, no JavaScript); its
         // layout comes from elk-swift, pinned through Package.resolved.
         .package(url: "https://github.com/lukilabs/beautiful-mermaid-swift", exact: "1.0.4"),
+        // Updates: checks the appcast, downloads, verifies and installs
+        // through its own XPC services. Pinned like the others.
+        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.11.0"),
     ],
     targets: [
         // The parser of objecthub/swift-markdownkit, vendored without its
@@ -47,7 +50,10 @@ let package = Package(
                 "LesewerkCore",
                 .product(name: "SwiftMath", package: "SwiftMath"),
                 .product(name: "BeautifulMermaid", package: "beautiful-mermaid-swift"),
-            ]
+                .product(name: "Sparkle", package: "Sparkle"),
+            ],
+            // `make app` puts Sparkle.framework into Contents/Frameworks.
+            linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]
         ),
         // The image decoder service: ImageIO runs only here, in a sandbox
         // without file or network access. `make app` puts it into

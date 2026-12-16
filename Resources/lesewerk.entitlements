@@ -2,7 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- The whole app runs in the App Sandbox: no network, and read access
+	<!-- The whole app runs in the App Sandbox: no network (updates come
+	     through Sparkle's downloader service), and read access
 	     only to the files the user opens (Finder, open panel, recent files).
 	     See SECURITY.md. -->
 	<key>com.apple.security.app-sandbox</key>
@@ -12,6 +13,18 @@
 	<!-- Remembers folders the user allowed for a document's images, as
 	     read-only security-scoped bookmarks. -->
 	<key>com.apple.security.files.bookmarks.app-scope</key>
+	<true/>
+	<!-- Sparkle: the app reaches its installer service through these two
+	     names (bundle identifier + -spks/-spki). -->
+	<key>com.apple.security.temporary-exception.mach-lookup.global-name</key>
+	<array>
+		<string>de.schreck-thomas.lesewerk-spks</string>
+		<string>de.schreck-thomas.lesewerk-spki</string>
+	</array>
+	<!-- Ad-hoc signed code has no Team ID, so library validation refuses
+	     the embedded Sparkle.framework. Remove once lesewerk is signed with
+	     a Developer ID (app and framework then share the Team ID). -->
+	<key>com.apple.security.cs.disable-library-validation</key>
 	<true/>
 </dict>
 </plist>

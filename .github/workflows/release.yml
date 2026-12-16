@@ -16,6 +16,10 @@ jobs:
       id-token: write        # build provenance
       attestations: write
     timeout-minutes: 45
+    env:
+      # EdDSA key that signs the update and the appcast (Sparkle); the app
+      # carries its public half (SUPublicEDKey).
+      SPARKLE_ED_KEY: ${{ secrets.SPARKLE_ED_KEY }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,6 +38,14 @@ jobs:
 
       - name: Build artifacts
         run: make dist VERSION="${GITHUB_REF_NAME#v}" BUILD="${{ github.run_number }}"
+
+      # Sparkle appcast for this release (releases/latest/download/appcast.xml).
+      - name: Appcast
+        run: |
+          [ -n "$SPARKLE_ED_KEY" ] || { echo "SPARKLE_ED_KEY missing" >&2; exit 1; }
+          v="${GITHUB_REF_NAME#v}"
+          scripts/appcast.sh "$v" "${{ github.run_number }}" "dist/lesewerk-$v.zip" \
+            "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/lesewerk-$v.zip" dist/appcast.xml
 
       # SPDX SBOM; creation time = tag commit.
       - name: SBOM
@@ -90,4 +102,5 @@ jobs:
           v="${GITHUB_REF_NAME#v}"
           gh release create "$GITHUB_REF_NAME" $pre --verify-tag \
             --title "lesewerk $v" --notes-file notes.md --generate-notes \
-            "dist/lesewerk-$v.dmg" "dist/lesewerk-$v.zip" "dist/lesewerk-$v.spdx.json" dist/SHA256SUMS
+            "dist/lesewerk-$v.dmg" "dist/lesewerk-$v.zip" "dist/lesewerk-$v.spdx.json" dist/SHA256SUMS \
+            dist/appcast.xml
