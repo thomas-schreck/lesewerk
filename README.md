@@ -13,7 +13,8 @@ no themes.
 
 ## Features
 
-- Renders CommonMark plus GitHub's tables, task lists and strikethrough
+- Renders CommonMark plus GitHub's tables, task lists, strikethrough, footnotes,
+  alerts (`> [!NOTE]`) and bare URLs; YAML front matter is hidden
 - Follows the system appearance (light/dark), no settings
 - Vim keys (below); text can be selected and copied
 - Search with highlighting, `n`/`N` to step through the matches

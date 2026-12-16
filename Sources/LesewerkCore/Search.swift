@@ -15,6 +15,9 @@ public func headingAnchors(in document: MarkdownDocument) -> [String: Int] {
     var anchors: [String: Int] = [:]
     var seen: [String: Int] = [:]
     for (index, node) in document.blocks.enumerated() {
+        if case .footnotes(let notes) = node {
+            for note in notes { anchors["fn-" + note.label.lowercased()] = index }
+        }
         guard case .heading(_, let inline) = node else { continue }
         let base = slug(inline.plainText)
         let n = seen[base, default: 0]

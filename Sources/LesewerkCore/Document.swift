@@ -31,9 +31,27 @@ public struct MarkdownDocument: Sendable, Equatable {
     }
 
     public static func parse(_ source: String) -> MarkdownDocument {
-        let root = FullMarkdownParser.standard.parse(source)
-        guard case .document(let blocks) = root else { return MarkdownDocument(blocks: []) }
-        return MarkdownDocument(blocks: convert(blocks, depth: 0))
+        let pre = preprocess(source)
+        let enricher = InlineEnricher(footnoteLabels: pre.footnotes.map(\.label))
+        var blocks = enricher.enrich(parseBlocks(pre.source, depth: 0))
+        // Footnotes in order of first reference, like GitHub; a footnote
+        // that references another one may add to the list while it grows.
+        let bodies = Dictionary(pre.footnotes.map { ($0.label.lowercased(), $0.source) }, uniquingKeysWith: { a, _ in a })
+        var notes: [Footnote] = []
+        var index = 0
+        while index < enricher.referenced.count {
+            let key = enricher.referenced[index]
+            let body = enricher.enrich(parseBlocks(bodies[key] ?? "", depth: 1))
+            notes.append(Footnote(number: index + 1, label: enricher.label(key) ?? key, blocks: body))
+            index += 1
+        }
+        if !notes.isEmpty { blocks.append(.footnotes(notes)) }
+        return MarkdownDocument(blocks: blocks)
+    }
+
+    private static func parseBlocks(_ source: String, depth: Int) -> [Node] {
+        guard case .document(let blocks) = FullMarkdownParser.standard.parse(source) else { return [] }
+        return convert(blocks, depth: depth)
     }
 }
 
@@ -48,6 +66,20 @@ public indirect enum Node: Sendable, Equatable {
     case rule
     case table(Table)
     case definitions([Definition])
+    /// GitHub's "> [!NOTE]" boxes.
+    case alert(AlertKind, [Node])
+    /// The footnotes, collected at the end of the document.
+    case footnotes([Footnote])
+}
+
+public enum AlertKind: String, Sendable, Equatable, CaseIterable {
+    case note, tip, important, warning, caution
+}
+
+public struct Footnote: Sendable, Equatable {
+    public let number: Int
+    public let label: String
+    public let blocks: [Node]
 }
 
 public struct ListItem: Sendable, Equatable {
@@ -89,6 +121,8 @@ public indirect enum Span: Sendable, Equatable {
     /// shows the alt text and the source.
     case image(alt: String, source: String?)
     case lineBreak
+    /// A footnote reference, shown as its number; links to "#fn-<label>".
+    case footnote(number: Int, label: String)
 }
 
 // MARK: - Conversion
@@ -103,7 +137,12 @@ private func convert(_ block: Block, depth: Int) -> Node? {
         return text.isEmpty ? nil : .paragraph([.text(text)])
     }
     switch block {
-    case .document(let blocks), .blockquote(let blocks):
+    case .blockquote(let blocks):
+        if let (kind, rest) = alert(blocks) {
+            return .alert(kind, convert(rest, depth: depth + 1))
+        }
+        return .quote(convert(blocks, depth: depth + 1))
+    case .document(let blocks):
         return .quote(convert(blocks, depth: depth + 1))
     case .list(_, let tight, let items):
         let converted = items.compactMap { item -> ListItem? in
@@ -160,6 +199,36 @@ private func convert(_ block: Block, depth: Int) -> Node? {
                 Definition(term: convert($0.item, depth: 0), descriptions: convert($0.descriptions, depth: depth + 1))
             })
     }
+}
+
+/// A quote is a GitHub alert if its first line is exactly "[!NOTE]" (or
+/// TIP, IMPORTANT, WARNING, CAUTION). Returns the kind and the quote's
+/// blocks without that line.
+private func alert(_ blocks: Blocks) -> (AlertKind, Blocks)? {
+    guard case .paragraph(let text)? = blocks.first else { return nil }
+    var marker = ""
+    var rest = Text()
+    var lineEnded = false
+    for fragment in text {
+        if lineEnded {
+            rest.append(fragment: fragment)
+            continue
+        }
+        switch fragment {
+        case .text(let s): marker += s
+        case .delimiter(let ch, let n, _): marker += String(repeating: ch, count: n)
+        case .softLineBreak, .hardLineBreak: lineEnded = true
+        default: return nil
+        }
+        if marker.count > 12 { return nil }
+    }
+    let trimmed = marker.trimmingCharacters(in: .whitespaces)
+    guard trimmed.hasPrefix("[!"), trimmed.hasSuffix("]"),
+        let kind = AlertKind(rawValue: trimmed.dropFirst(2).dropLast().lowercased())
+    else { return nil }
+    var remaining = Blocks(blocks.dropFirst())
+    if !rest.isEmpty { remaining.insert(.paragraph(rest), at: 0) }
+    return (kind, remaining)
 }
 
 private func convert(_ text: Text, depth: Int) -> Inline {
