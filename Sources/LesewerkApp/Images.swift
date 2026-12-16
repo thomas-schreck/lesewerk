@@ -66,14 +66,16 @@ actor ImageLoader {
         case failed(String)
     }
 
-    private var cache: [URL: Outcome] = [:]
+    /// Decoded images kept, by bytes: 256 MB, 100 images (one image is at
+    /// most 4096 × 4096 pixels, 64 MB).
+    private var cache = CostCache<URL, Outcome>(costLimit: 256 << 20, countLimit: 100)
 
     func load(_ url: URL) async -> Outcome {
         if let hit = cache[url] { return hit }
         let outcome = await decode(url)
         if case .noAccess = outcome { return outcome }
-        if cache.count > 100 { cache.removeAll() }
-        cache[url] = outcome
+        let cost = if case .image(let image, _) = outcome { image.bytesPerRow * image.height } else { 1 }
+        cache.insert(outcome, for: url, cost: cost)
         return outcome
     }
 

@@ -63,6 +63,11 @@ Only the latest release and `main` receive security fixes.
   off the main thread, one at a time; the window never waits for them.
   Deep subgraph nesting, cycles, very long labels and garbage input were
   tried without a crash. Both packages are pinned in `Package.resolved`.
+- **Bounded memory for rendered images.** A diagram has at most 32
+  megapixels (drawn at 1x instead of 2x when larger, refused beyond); a
+  formula at most 4000 × 1000 points. Drawn diagrams, typeset formulas and
+  decoded images are cached by bytes (256 MB, 128 MB and 256 MB), the
+  oldest dropped first, so a document cannot make lesewerk hold gigabytes.
 - **Local images only, after the user allows the folder.** Remote images
   are never loaded: they would tell a server that the document was opened
   (tracking pixels). Local images need read access the sandbox does not

@@ -16,8 +16,12 @@ enum MathRenderer {
     /// Larger results are shown as source: they would be unreadable and
     /// take a lot of memory (a formula of 1000 characters can be 27000 pt wide).
     static let maxSide: CGFloat = 4000
+    /// And at most this area (4000 × 1000 pt): a formula as large as both
+    /// limits would be a 64 MB image.
+    static let maxArea: CGFloat = 4_000_000
 
-    private static var cache: [String: Rendered?] = [:]
+    /// Typeset formulas kept, by bytes: 128 MB, 500 formulas.
+    private static var cache = CostCache<String, Rendered?>(costLimit: 128 << 20, countLimit: 500)
 
     /// nil if the TeX has an error or the result is too large.
     static func render(_ tex: String, size: CGFloat, display: Bool) -> Rendered? {
@@ -27,12 +31,15 @@ enum MathRenderer {
             latex: tex, fontSize: size, textColor: .black, labelMode: display ? .display : .text, textAlignment: .left)
         let (error, image, info) = math.asImage()
         var result: Rendered?
-        if error == nil, let image, let info, image.size.width <= maxSide, image.size.height <= maxSide {
+        if error == nil, let image, let info, image.size.width <= maxSide, image.size.height <= maxSide,
+            image.size.width * image.size.height <= maxArea
+        {
             image.isTemplate = true
             result = Rendered(image: image, descent: info.descent)
         }
-        if cache.count > 500 { cache.removeAll() }
-        cache[key] = result
+        // Estimated as a 2x bitmap of four bytes per pixel.
+        let cost = result.map { Int($0.image.size.width * $0.image.size.height) * 16 } ?? 1
+        cache.insert(result, for: key, cost: max(cost, 1))
         return result
     }
 }
