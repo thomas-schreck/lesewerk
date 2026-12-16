@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """SPDX 2.3 SBOM of an lesewerk release (JSON).
 
-lesewerk links no Swift packages; its only third-party code is the vendored
-parser of swift-markdownkit, described by vendor/markdownkit/UPSTREAM. The
+The third-party code is the vendored parser of swift-markdownkit, described
+by vendor/markdownkit/UPSTREAM, and the Swift packages pinned in
+Package.resolved. A package without an entry in PACKAGES stops the script,
+so a new dependency cannot slip into a release without its license. The
 system frameworks (SwiftUI, AppKit, Foundation) are part of macOS and not
 listed. SOURCE_DATE_EPOCH sets the creation time (the release workflow
 passes the tag commit's time), so the same commit gives the same SBOM.
@@ -18,6 +20,54 @@ import pathlib
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+
+# License and supplier of each Swift package in Package.resolved.
+PACKAGES = {
+    "swiftmath": {
+        "name": "SwiftMath",
+        "supplier": "Person: Michael Griebling",
+        "license": "MIT",
+        "copyright": "Copyright (c) 2023 Computer Inspirations; Copyright (c) 2013 MathChat",
+        "comment": "Ships its math fonts unchanged in SwiftMath_SwiftMath.bundle, each under its own "
+        "license included there (SIL OFL 1.1, GUST Font License, STIX Font License).",
+    },
+}
+
+
+def resolved_packages():
+    pins = json.loads((ROOT / "Package.resolved").read_text())["pins"]
+    out = []
+    for pin in sorted(pins, key=lambda p: p["identity"]):
+        meta = PACKAGES.get(pin["identity"])
+        if meta is None:
+            sys.exit(f"error: no license entry for Swift package {pin['identity']} in scripts/sbom.py")
+        url = pin["location"].removesuffix(".git")
+        owner_repo = url.split("github.com/", 1)[1]
+        version = pin["state"].get("version") or pin["state"]["revision"]
+        out.append(
+            {
+                "SPDXID": f"SPDXRef-{pin['identity']}",
+                "name": meta["name"],
+                "versionInfo": version,
+                "supplier": meta["supplier"],
+                "downloadLocation": f"git+{url}@{pin['state']['revision']}",
+                "licenseConcluded": meta["license"],
+                "licenseDeclared": meta["license"],
+                "copyrightText": meta["copyright"],
+                "filesAnalyzed": False,
+                **({"comment": meta["comment"]} if "comment" in meta else {}),
+                "primaryPackagePurpose": "LIBRARY",
+                "externalRefs": [
+                    {
+                        "referenceCategory": "PACKAGE-MANAGER",
+                        "referenceType": "purl",
+                        "referenceLocator": f"pkg:swift/github.com/{owner_repo}@{version}",
+                    }
+                ],
+            }
+        )
+    return out
 
 
 def upstream():
@@ -42,7 +92,9 @@ def build(version):
     up = upstream()
     epoch = int(os.environ.get("SOURCE_DATE_EPOCH", "0")) or int(datetime.datetime.now().timestamp())
     created = datetime.datetime.fromtimestamp(epoch, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    namespace_seed = f"lesewerk-{version}-{up['commit']}-{vendored_digest()}"
+    packages = resolved_packages()
+    pins = ",".join(p["downloadLocation"] for p in packages)
+    namespace_seed = f"lesewerk-{version}-{up['commit']}-{vendored_digest()}-{pins}"
     return {
         "spdxVersion": "SPDX-2.3",
         "dataLicense": "CC0-1.0",
@@ -93,6 +145,7 @@ def build(version):
                     }
                 ],
             },
+            *packages,
         ],
         "relationships": [
             {"spdxElementId": "SPDXRef-DOCUMENT", "relationshipType": "DESCRIBES", "relatedSpdxElement": "SPDXRef-lesewerk"},
@@ -101,6 +154,10 @@ def build(version):
                 "relationshipType": "CONTAINS",
                 "relatedSpdxElement": "SPDXRef-swift-markdownkit",
             },
+            *(
+                {"spdxElementId": "SPDXRef-lesewerk", "relationshipType": "CONTAINS", "relatedSpdxElement": p["SPDXID"]}
+                for p in packages
+            ),
         ],
     }
 

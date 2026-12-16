@@ -46,6 +46,9 @@ app: build
 	/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $(VERSION)" \
 		-c "Set :CFBundleVersion $(BUILD)" -c "Add :LesewerkCommit string $(COMMIT)" $(APP)/Contents/Info.plist
 	cp .build/release/LesewerkApp $(APP)/Contents/MacOS/LesewerkApp
+	# Resource bundles of packages (SwiftMath's fonts). Their accessor looks in
+	# Contents/Resources and stops the app if the bundle is missing.
+	cp -R .build/release/*.bundle $(APP)/Contents/Resources/
 	cp THIRD_PARTY_NOTICES.md LICENSE $(APP)/Contents/Resources/
 	cp Resources/AppIcon.icns $(APP)/Contents/Resources/AppIcon.icns
 	codesign --force --sign - --options runtime --entitlements Resources/lesewerk.entitlements $(APP)

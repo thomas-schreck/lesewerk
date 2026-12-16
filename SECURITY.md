@@ -27,13 +27,15 @@ Only the latest release and `main` receive security fixes.
 - **Memory-safe parsing.** The whole path from file to screen is Swift:
   the parser is the pure Swift parser of
   [swift-markdownkit](https://github.com/objecthub/swift-markdownkit), the
-  views are SwiftUI. There is no C Markdown library (cmark, md4c), no
-  WebKit and no JavaScript in the app.
+  views are SwiftUI, formulas are typeset by the pure Swift
+  [SwiftMath](https://github.com/mgriebling/SwiftMath). There is no C
+  Markdown library (cmark, md4c), no WebKit and no JavaScript in the app.
 - **Only the parser is vendored.** Upstream also ships a SwiftUI view,
   highlight.js, Mermaid, KaTeX and WebKit glue. `Sources/MarkdownKit` takes
   only the parser files (`vendor/markdownkit/files.txt`) at a pinned commit
   (`vendor/markdownkit/UPSTREAM`), with the changes in
-  `vendor/markdownkit/markdownkit.patch`. CI (`make vendor-check`) clones
+  `vendor/markdownkit/markdownkit.patch` (which also fixes parse times that
+  grew quadratically with the length of a paragraph). CI (`make vendor-check`) clones
   upstream and fails unless the folder is exactly that; a weekly job reports
   new upstream releases.
 - **Depth and size limits.** The parser handles arbitrarily deep nesting
@@ -43,6 +45,13 @@ Only the latest release and `main` receive security fixes.
   most 24 levels and inline markup at most 24 levels; anything deeper becomes
   plain text, collected with an explicit stack. Files larger than 8 MiB are
   refused before parsing. Parsing runs off the main thread.
+- **Formulas.** TeX between `$` is parsed by the vendored upstream math
+  parser and typeset by SwiftMath into images. Formulas longer than 1000
+  characters, those SwiftMath rejects and results larger than 4000 points
+  are shown as source. At that length the slowest input found (330 nested
+  roots) takes about 0.07 s; deep nesting of braces, fractions, roots,
+  `\left`/`\right` and exponents does not crash it. SwiftMath is pinned
+  in `Package.resolved`; Dependabot proposes updates as pull requests.
 - **No images, no network.** Images are never loaded: remote images would
   tell a server that the document was opened (tracking pixels), and local
   ones would run untrusted bytes through the system image decoders. The
@@ -67,6 +76,9 @@ Only the latest release and `main` receive security fixes.
 - SwiftUI and AppKit draw the text; their text layout and the system fonts
   are Apple's code (C, C++ and Objective-C) and out of reach of this
   project.
+- SwiftMath typesets on the main thread; a document with many formulas
+  near the length limit can make scrolling slow. Its fonts are drawn by
+  Core Text (Apple's code).
 - The vendored parser is upstream code; lesewerk's tests check its output on
   hostile input but do not audit it line by line.
 

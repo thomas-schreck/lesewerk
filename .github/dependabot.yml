@@ -1,6 +1,6 @@
-# Weekly update PRs; each one goes through CI like any other change. lesewerk
-# has no Swift package dependencies (the parser is vendored, see
-# vendor/markdownkit); the Upstream workflow watches that one instead.
+# Weekly update PRs; each one goes through CI like any other change. The
+# parser is vendored (vendor/markdownkit); the Upstream workflow watches that
+# one. Swift packages are pinned exactly in Package.swift.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -13,3 +13,8 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+  - package-ecosystem: swift
+    directory: /
+    schedule:
+      interval: weekly
+    labels: ["type: build", "area: repo"]

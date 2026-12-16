@@ -12,13 +12,14 @@ struct NodeView: View {
         switch node {
         case .heading(let level, let inline):
             VStack(alignment: .leading, spacing: 6) {
-                SwiftUI.Text(ctx.attributed(inline))
-                    .font(.system(size: ctx.size([30, 24, 20, 17, 15, 14][level - 1]), weight: .semibold))
+                let size: CGFloat = [30, 24, 20, 17, 15, 14][level - 1]
+                ctx.text(inline, size: ctx.size(size))
+                    .font(.system(size: ctx.size(size), weight: .semibold))
                     .padding(.top, level <= 2 ? 10 : 4)
                 if level <= 2 { Divider() }
             }
         case .paragraph(let inline):
-            SwiftUI.Text(ctx.attributed(inline)).font(.system(size: ctx.size(15))).lineSpacing(3 * ctx.scale)
+            ctx.text(inline, size: ctx.size(15)).font(.system(size: ctx.size(15))).lineSpacing(3 * ctx.scale)
         case .quote(let nodes):
             HStack(alignment: .top, spacing: 12) {
                 RoundedRectangle(cornerRadius: 1.5).fill(Color.secondary.opacity(0.4)).frame(width: 3)
@@ -41,6 +42,8 @@ struct NodeView: View {
             .sideways(ctx)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color.secondary.opacity(0.1), in: RoundedRectangle(cornerRadius: 6))
+        case .math(let tex):
+            MathBlockView(tex: tex, ctx: ctx)
         case .rule:
             Divider().padding(.vertical, 6)
         case .table(let table):
@@ -62,7 +65,7 @@ struct NodeView: View {
         case .definitions(let definitions):
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(definitions.indices, id: \.self) { i in
-                    SwiftUI.Text(ctx.attributed(definitions[i].term)).bold()
+                    ctx.text(definitions[i].term, size: ctx.size(15)).bold()
                     NodesView(nodes: definitions[i].descriptions, ctx: ctx).padding(.leading, 20)
                 }
             }
@@ -174,7 +177,7 @@ struct TableView: View {
     private func row(_ cells: [Inline], bold: Bool) -> some View {
         GridRow {
             ForEach(cells.indices, id: \.self) { c in
-                SwiftUI.Text(ctx.attributed(cells[c]))
+                ctx.text(cells[c], size: ctx.size(14))
                     .font(.system(size: ctx.size(14), weight: bold ? .semibold : .regular))
                     .padding(.horizontal, 10).padding(.vertical, 5)
                     .gridColumnAlignment(alignment(c))
@@ -250,10 +253,13 @@ struct RenderContext {
                 out += AttributedString("\n")
             case .footnote(let number, let label):
                 var a = AttributedString("[\(number)]")
-                a.font = .system(size: 11)
+                a.font = .system(size: size(11))
                 a.baselineOffset = 5
                 a.link = URL(string: "#fn-" + (label.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""))
                 out += a
+            case .math(let tex, _):
+                // Only reached through attributed(); text(_:size:) typesets formulas.
+                out += AttributedString(tex)
             }
         }
         return out

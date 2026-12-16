@@ -21,6 +21,11 @@ let package = Package(
         .executable(name: "LesewerkApp", targets: ["LesewerkApp"]),
         .library(name: "LesewerkCore", targets: ["LesewerkCore"]),
     ],
+    dependencies: [
+        // Typesets TeX formulas natively (no WebView, no JavaScript). Pinned:
+        // Dependabot proposes updates.
+        .package(url: "https://github.com/mgriebling/SwiftMath", exact: "1.8.0")
+    ],
     targets: [
         // The parser of objecthub/swift-markdownkit, vendored without its
         // renderers (see Sources/MarkdownKit/VENDORED.md).
@@ -32,7 +37,10 @@ let package = Package(
         ),
         // The macOS app. Built as a plain executable; `make app` wraps it into
         // lesewerk.app (no Xcode project).
-        .executableTarget(name: "LesewerkApp", dependencies: ["LesewerkCore"]),
+        .executableTarget(
+            name: "LesewerkApp",
+            dependencies: ["LesewerkCore", .product(name: "SwiftMath", package: "SwiftMath")]
+        ),
         .testTarget(
             name: "LesewerkCoreTests",
             dependencies: ["LesewerkCore"],

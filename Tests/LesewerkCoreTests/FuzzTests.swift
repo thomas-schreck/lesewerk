@@ -17,7 +17,7 @@ import Testing
         "Setext\n======\n\n    indented code\n\n1) one\n2) two\n",
         "---\ntitle: x\n---\n\n> [!WARNING]\n> careful[^1] https://a.org/(b) me@x.org\n\n[^1]: note\n    more[^1]\n",
     ]
-    static let alphabet = Array("*_`~[]()!#>-+|:\\<>&;\n \t1.x[ ]^@w/")
+    static let alphabet = Array("*_`~[]()!#>-+|:\\<>&;\n \t1.x[ ]^@w/${}")
 
     @Test func mutatedCorpusParses() {
         let env = ProcessInfo.processInfo.environment

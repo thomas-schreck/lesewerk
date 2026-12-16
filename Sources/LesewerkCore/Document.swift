@@ -15,6 +15,9 @@ public struct MarkdownDocument: Sendable, Equatable {
     public static let maxBytes = 8 << 20
     public static let maxBlockDepth = 24
     public static let maxInlineDepth = 24
+    /// Longer formulas are shown as TeX source instead of typeset: the
+    /// typesetter's time grows with the formula, and real formulas are short.
+    public static let maxFormulaLength = 1000
 
     public enum LoadError: Error, Equatable {
         case tooLarge(bytes: Int)
@@ -50,7 +53,7 @@ public struct MarkdownDocument: Sendable, Equatable {
     }
 
     private static func parseBlocks(_ source: String, depth: Int) -> [Node] {
-        guard case .document(let blocks) = FullMarkdownParser.standard.parse(source) else { return [] }
+        guard case .document(let blocks) = MathMarkdownParser.standard.parse(source) else { return [] }
         return convert(blocks, depth: depth)
     }
 }
@@ -70,6 +73,8 @@ public indirect enum Node: Sendable, Equatable {
     case alert(AlertKind, [Node])
     /// The footnotes, collected at the end of the document.
     case footnotes([Footnote])
+    /// A display formula in TeX ("$$" lines or a "math" code block).
+    case math(String)
 }
 
 public enum AlertKind: String, Sendable, Equatable, CaseIterable {
@@ -123,6 +128,8 @@ public indirect enum Span: Sendable, Equatable {
     case lineBreak
     /// A footnote reference, shown as its number; links to "#fn-<label>".
     case footnote(number: Int, label: String)
+    /// A formula in TeX: "$…$" (inline) or "$$…$$" within a line (display).
+    case math(String, display: Bool)
 }
 
 // MARK: - Conversion
@@ -175,7 +182,11 @@ private func convert(_ block: Block, depth: Int) -> Node? {
         return .code(language: language, text: joined(lines))
     case .htmlBlock(let lines):
         return .html(joined(lines))
-    case .referenceDef, .custom:
+    case .custom(let custom):
+        guard let math = custom as? MathBlock else { return nil }
+        // Longer formulas are shown as their source; see maxFormulaLength.
+        return math.tex.count <= MarkdownDocument.maxFormulaLength ? .math(math.tex) : .code(language: "math", text: math.tex)
+    case .referenceDef:
         return nil
     case .thematicBreak:
         return .rule
@@ -257,7 +268,13 @@ private func convert(_ text: Text, depth: Int) -> Inline {
         case .delimiter(let ch, let n, _): append(.text(String(repeating: ch, count: n)), to: &spans)
         case .softLineBreak: append(.text(" "), to: &spans)
         case .hardLineBreak: spans.append(.lineBreak)
-        case .custom(let c): append(.text(c.rawDescription), to: &spans)
+        case .custom(let c):
+            if let math = c as? MathFragment {
+                spans.append(
+                    math.tex.count <= MarkdownDocument.maxFormulaLength ? .math(math.tex, display: math.display) : .code(math.source))
+            } else {
+                append(.text(c.rawDescription), to: &spans)
+            }
         }
     }
     return spans

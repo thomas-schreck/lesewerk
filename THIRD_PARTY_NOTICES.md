@@ -4,11 +4,12 @@ lesewerk contains the following third-party code.
 
 ## swift-markdownkit 2.3.3
 
-The Markdown parser in `Sources/MarkdownKit` is taken from
+The Markdown parser in `Sources/MarkdownKit`, including its math parser, is taken from
 [objecthub/swift-markdownkit](https://github.com/objecthub/swift-markdownkit)
 (tag 2.3.3, commit 1fdcb40c5c49c643b4224937d90978c2ce21aa8c), without its
 renderers and with the changes in `vendor/markdownkit/markdownkit.patch`
-(removal of the references to the renderers that are not included).
+(removal of the references to the renderers that are not included, and two
+fixes for parse times that grew quadratically with the length of a paragraph).
 
 Copyright © 2019-2021 Google LLC and © 2026 Matthias Zenger. Licensed under the Apache License, Version 2.0:
 
@@ -215,3 +216,38 @@ Copyright © 2019-2021 Google LLC and © 2026 Matthias Zenger. Licensed under th
    See the License for the specific language governing permissions and
    limitations under the License.
 ```
+
+## SwiftMath 1.8.0
+
+Formulas are typeset by [SwiftMath](https://github.com/mgriebling/SwiftMath)
+(tag 1.8.0, pinned in `Package.resolved`), linked unchanged. Licensed under
+the MIT License:
+
+```
+MIT License
+
+Copyright (c) 2023 Computer Inspirations
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+SwiftMath ships math fonts in `SwiftMath_SwiftMath.bundle`, which lesewerk
+includes unchanged; each font is under its own license, whose text is in that
+bundle (`OFL.txt`: SIL Open Font License 1.1; `GUST-FONT-LICENSE.txt`: GUST
+Font License, for Latin Modern Math, the font lesewerk uses; `LICENSE`).
