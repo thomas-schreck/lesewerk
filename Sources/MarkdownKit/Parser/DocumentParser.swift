@@ -461,6 +461,13 @@ open class DocumentParser {
 
 /// Represents a snapshot of the current `DocumentParser`'s state.
 internal struct DocumentParserState {
+  /// lesewerk: releases the saved paragraph and container snapshots once they are no longer
+  /// needed (see `RestorableBlockParser.parse`).
+  internal mutating func dropReferences() {
+    self.prevParagraphLines = nil
+    self.containers = []
+  }
+
   fileprivate var index: String.Index?
   fileprivate var container: Container
   fileprivate var currentContainer: Container

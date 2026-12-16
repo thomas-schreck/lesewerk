@@ -179,10 +179,11 @@ open class RestorableBlockParser: BlockParser {
     let res = self.tryParse()
     if case .none = res {
       self.docParser.restoreState(self.docParserState)
-      return .none
-    } else {
-      return res
     }
+    // lesewerk: a saved state that still refers to the open paragraph makes the next line copy
+    // all of its lines (copy on write), which is quadratic in the length of the paragraph.
+    self.docParserState.dropReferences()
+    return res
   }
 
   /// Tries to parse a block, or the start of a container, like `parse()`. A subclass overrides

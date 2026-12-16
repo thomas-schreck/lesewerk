@@ -4,6 +4,11 @@ CustomBlock.swift
 CustomTextFragment.swift
 HTML/NamedCharacters.swift
 HTML/String+Entities.swift
+Math/MathBlock.swift
+Math/MathBlockParser.swift
+Math/MathFragment.swift
+Math/MathMarkdownParser.swift
+Math/MathTransformer.swift
 Parser/AtxHeadingParser.swift
 Parser/BlockParser.swift
 Parser/BlockquoteParser.swift

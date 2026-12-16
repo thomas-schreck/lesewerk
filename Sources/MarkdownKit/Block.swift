@@ -287,7 +287,11 @@ public enum Block: Equatable, CustomStringConvertible, CustomDebugStringConverti
           Definition(item: definition.item.normalized,
                      descriptions: Block.normalized(definition.descriptions))
         }))
-      case .custom:
+      case .custom(let customBlock):
+        if let math = customBlock as? MathBlock {
+          return .custom(MathBlock(tex: math.tex.replacingOccurrences(of: "\r\n", with: "\n")
+                                                 .replacingOccurrences(of: "\r", with: "\n")))
+        }
         return self
     }
   }

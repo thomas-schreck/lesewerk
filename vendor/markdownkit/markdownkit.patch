@@ -1,18 +1,3 @@
---- a/Block.swift
-+++ b/Block.swift
-@@ -287,11 +287,7 @@
-           Definition(item: definition.item.normalized,
-                      descriptions: Block.normalized(definition.descriptions))
-         }))
--      case .custom(let customBlock):
--        if let math = customBlock as? MathBlock {
--          return .custom(MathBlock(tex: math.tex.replacingOccurrences(of: "\r\n", with: "\n")
--                                                 .replacingOccurrences(of: "\r", with: "\n")))
--        }
-+      case .custom:
-         return self
-     }
-   }
 --- a/CustomBlock.swift
 +++ b/CustomBlock.swift
 @@ -38,42 +38,11 @@
@@ -124,3 +109,189 @@
 -    return AnsiText.Normalized(self.rawDescription.sanitizingControlCharacters())
 -  }
 -}
+--- a/Math/MathBlock.swift
++++ b/Math/MathBlock.swift
+@@ -62,54 +62,10 @@
+     return .custom(self)
+   }
+ 
+-  public func generateHtml(via htmlGen: HtmlGenerator, tight: Bool) -> String {
+-    if let html = (htmlGen as? MathHtmlRendering)?.mathHtml(tex: self.tex, display: true,
+-                                                            block: true) {
+-      return html
+-    }
+-    return "<div class=\"math display\">\\[\(self.tex.encodingPredefinedXmlEntities())\\]</div>\n"
+-  }
+-
+-  #if os(macOS) || os(iOS) || os(watchOS) || os(tvOS)
+-  public func generateHtml(via htmlGen: HtmlGenerator,
+-                           and attGen: AttributedStringGenerator?,
+-                           tight: Bool) -> String {
+-    guard attGen != nil else {
+-      return self.generateHtml(via: htmlGen, tight: tight)
+-    }
+-    // The system's HTML importer cannot typeset formulas: a MathAttributedStringGenerator puts
+-    // a placeholder for the image of the formula into the HTML, every other generator shows
+-    // the LaTeX as a code block
+-    if let provider = htmlGen as? MathContextProviding {
+-      return provider.mathHtml(for: self, tight: tight)
+-    }
+-    let lines = Lines(self.tex.split(separator: "\n", omittingEmptySubsequences: false)
+-                              .map { Substring($0 + "\n") })
+-    return htmlGen.generate(block: .fencedCode(nil, lines), parent: .none, tight: tight)
+-  }
+-  #endif
+-
+-  /// The source of the formula: `$$` on its own lines, around the lines of the LaTeX. If the LaTeX
+-  /// cannot be written like this, because it has an empty line, a line with white space at an
+-  /// end, or `$$` (which can happen if it comes from a fenced code block), or if the syntax has
+-  /// no formulas, the source is a fenced code block with the info string `math`.
+-  public func generateSource(via generator: SourceGenerator,
+-                             parent: SourceGenerator.Parent) -> [String]? {
+-    let tex = self.tex.replacingOccurrences(of: "\r\n", with: "\n")
+-                      .replacingOccurrences(of: "\r", with: "\n")
+-    let lines = tex.components(separatedBy: "\n")
+-    if generator.syntax.contains(.math) && !tex.isEmpty && !tex.contains("$$") &&
+-       !lines.contains(where: { $0.isEmpty || $0.trimmingCharacters(in: .whitespaces) != $0 }) {
+-      return ["$$"] + lines + ["$$"]
+-    }
+-    return generator.generate(block: .fencedCode("math", Lines(lines.map { Substring($0 + "\n") })),
+-                              parent: parent)
+-  }
+-
+   /// The formula between lines with `$$`, as it is shown by the text generators. Control
+   /// characters of the LaTeX are replaced.
+   public var description: String {
+-    return "$$\n\(self.tex.sanitizingControlCharacters())\n$$"
++    return "$$\n\(self.tex)\n$$"
+   }
+ 
+   public var debugDescription: String {
+--- a/Math/MathBlockParser.swift
++++ b/Math/MathBlockParser.swift
+@@ -42,6 +42,16 @@
+ ///
+ public final class MathBlockParser: RestorableBlockParser {
+ 
++  /// Saves the parser state only for a line which starts with the opening delimiter (lesewerk:
++  /// saving it for every line copies the growing paragraph each time, which is quadratic).
++  public override func parse() -> ParseResult {
++    guard self.shortLineIndent, self.line[self.contentStartIndex..<self.contentEndIndex]
++                                    .drop(while: { $0 == " " || $0 == "\t" }).hasPrefix("$$") else {
++      return .none
++    }
++    return super.parse()
++  }
++
+   public override func tryParse() -> ParseResult {
+     return self.parseMathBlock(opening: "$$", closing: "$$")
+   }
+@@ -68,6 +78,16 @@
+ /// front of a bracket escapes it in Markdown, text such as `\[not a link]` is a formula here.
+ ///
+ public final class LaTeXMathBlockParser: RestorableBlockParser {
++
++  /// Saves the parser state only for a line which starts with the opening delimiter (lesewerk:
++  /// saving it for every line copies the growing paragraph each time, which is quadratic).
++  public override func parse() -> ParseResult {
++    guard self.shortLineIndent, self.line[self.contentStartIndex..<self.contentEndIndex]
++                                    .drop(while: { $0 == " " || $0 == "\t" }).hasPrefix("\\[") else {
++      return .none
++    }
++    return super.parse()
++  }
+ 
+   public override func tryParse() -> ParseResult {
+     return self.parseMathBlock(opening: "\\[", closing: "\\]")
+--- a/Math/MathFragment.swift
++++ b/Math/MathFragment.swift
+@@ -66,56 +66,6 @@
+     return .custom(self)
+   }
+ 
+-  public func generateHtml(via htmlGen: HtmlGenerator) -> String {
+-    if let html = (htmlGen as? MathHtmlRendering)?.mathHtml(tex: self.tex, display: self.display,
+-                                                            block: false) {
+-      return html
+-    }
+-    let tex = self.tex.encodingPredefinedXmlEntities()
+-    return self.display ? "<span class=\"math display\">\\[\(tex)\\]</span>"
+-                        : "<span class=\"math inline\">\\(\(tex)\\)</span>"
+-  }
+-
+-  #if os(macOS) || os(iOS) || os(watchOS) || os(tvOS)
+-  public func generateHtml(via htmlGen: HtmlGenerator,
+-                           and attrGen: AttributedStringGenerator?) -> String {
+-    guard attrGen != nil else {
+-      return self.generateHtml(via: htmlGen)
+-    }
+-    // The system's HTML importer cannot typeset formulas: a MathAttributedStringGenerator puts
+-    // a placeholder for the image of the formula into the HTML, every other generator shows
+-    // the LaTeX as code
+-    if let provider = htmlGen as? MathContextProviding {
+-      return provider.mathHtml(for: self)
+-    }
+-    return "<code>" + self.source.encodingPredefinedXmlEntities() + "</code>"
+-  }
+-  #endif
+-
+-  /// The source of the formula: `source`, if the syntax has the delimiters of the formula. The
+-  /// delimiters of LaTeX are replaced by dollar signs, if the syntax has formulas, but not these
+-  /// delimiters, and the LaTeX allows it. The result is `nil` if the syntax has no formulas, if
+-  /// the formula cannot be written with dollar signs, and if it has a line break where the text
+-  /// has to be a single line.
+-  public func generateSource(via generator: SourceGenerator,
+-                             in context: SourceGenerator.InlineContext) -> String? {
+-    guard generator.syntax.contains(.math) else {
+-      return nil
+-    }
+-    var source = self.source
+-    if (source.hasPrefix("\\(") || source.hasPrefix("\\[")) &&
+-       !generator.syntax.contains(.latexMath) {
+-      guard !self.tex.contains("$") else {
+-        return nil
+-      }
+-      source = self.display ? "$$\(self.tex)$$" : "$\(self.tex)$"
+-    }
+-    if context.contains(.singleLine) && source.contains("\n") {
+-      return nil
+-    }
+-    return source
+-  }
+-
+   /// The formula as it was written, including its delimiters.
+   public var rawDescription: String {
+     return self.source
+--- a/Parser/BlockParser.swift
++++ b/Parser/BlockParser.swift
+@@ -179,10 +179,11 @@
+     let res = self.tryParse()
+     if case .none = res {
+       self.docParser.restoreState(self.docParserState)
+-      return .none
+-    } else {
+-      return res
+     }
++    // lesewerk: a saved state that still refers to the open paragraph makes the next line copy
++    // all of its lines (copy on write), which is quadratic in the length of the paragraph.
++    self.docParserState.dropReferences()
++    return res
+   }
+ 
+   /// Tries to parse a block, or the start of a container, like `parse()`. A subclass overrides
+--- a/Parser/DocumentParser.swift
++++ b/Parser/DocumentParser.swift
+@@ -461,6 +461,13 @@
+ 
+ /// Represents a snapshot of the current `DocumentParser`'s state.
+ internal struct DocumentParserState {
++  /// lesewerk: releases the saved paragraph and container snapshots once they are no longer
++  /// needed (see `RestorableBlockParser.parse`).
++  internal mutating func dropReferences() {
++    self.prevParagraphLines = nil
++    self.containers = []
++  }
++
+   fileprivate var index: String.Index?
+   fileprivate var container: Container
+   fileprivate var currentContainer: Container

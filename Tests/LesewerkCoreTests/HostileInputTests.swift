@@ -44,6 +44,23 @@ import Testing
         timed { _ = MarkdownDocument.parse(String(repeating: "*a_b`c[d~", count: 50_000)) }
     }
 
+    @Test(arguments: ["$", "$$", "$a", "a$ ", "$$\n", "\\$"])
+    func manyDollarSigns(unit: String) {
+        timed { _ = MarkdownDocument.parse(String(repeating: unit, count: 50_000)) }
+    }
+
+    /// Every line of a long paragraph used to copy the whole paragraph in the
+    /// parsers that save and restore state (math blocks, tables): quadratic.
+    @Test(arguments: ["text\n", "| a\n", "$$ a\n", "[a\n"])
+    func longParagraph(line: String) {
+        timed { _ = MarkdownDocument.parse(String(repeating: line, count: 100_000)) }
+    }
+
+    @Test func unclosedFormulaBlock() {
+        let doc = timed { MarkdownDocument.parse("$$\n" + String(repeating: "x^{2}\n", count: 100_000)) }
+        #expect(!doc.blocks.isEmpty)
+    }
+
     @Test func quotesInsideListsInsideQuotes() {
         let source = (0 ..< 500).map { String(repeating: "> - ", count: $0 % 60) + "x" }.joined(separator: "\n")
         let doc = timed { MarkdownDocument.parse(source) }

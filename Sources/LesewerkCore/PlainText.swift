@@ -12,7 +12,7 @@ extension Node {
                 .joined(separator: "\n")
         case .list(_, let items):
             return items.map { $0.blocks.map(\.plainText).joined(separator: "\n") }.joined(separator: "\n")
-        case .code(_, let text), .html(let text):
+        case .code(_, let text), .html(let text), .math(let text):
             return text
         case .rule:
             return ""
@@ -29,7 +29,7 @@ extension Array where Element == Span {
     public var plainText: String {
         map { span -> String in
             switch span {
-            case .text(let s), .code(let s): return s
+            case .text(let s), .code(let s), .math(let s, _): return s
             case .emphasis(let i), .strong(let i), .strikethrough(let i), .underline(let i), .link(let i, _): return i.plainText
             case .image(let alt, _): return alt
             case .lineBreak: return " "

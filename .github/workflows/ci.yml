@@ -47,6 +47,7 @@ jobs:
           make app VERSION=0.0.0-ci
           codesign --verify --strict dist/lesewerk.app
           codesign -d --entitlements - dist/lesewerk.app | grep -q com.apple.security.app-sandbox
+          test -d dist/lesewerk.app/Contents/Resources/SwiftMath_SwiftMath.bundle
 
       # The release SBOM generator, checked on every change.
       - name: SBOM
