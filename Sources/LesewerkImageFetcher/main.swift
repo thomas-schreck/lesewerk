@@ -36,6 +36,13 @@ final class Redirects: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
 final class Reply: @unchecked Sendable {
     let send: (Data?, String?) -> Void
     init(_ send: @escaping (Data?, String?) -> Void) { self.send = send }
+
+    func send(_ result: Result<Data, RemoteImage.Failure>) {
+        switch result {
+        case .success(let data): send(data, nil)
+        case .failure(let failure): send(nil, failure.rawValue)
+        }
+    }
 }
 
 final class Service: NSObject, ImageFetchingService {
@@ -57,12 +64,9 @@ final class Service: NSObject, ImageFetchingService {
             reply.send(nil, RemoteImage.Failure.notAllowed.rawValue)
             return
         }
-        Task {
-            switch await Self.download(url) {
-            case .success(let data): reply.send(data, nil)
-            case .failure(let failure): reply.send(nil, failure.rawValue)
-            }
-        }
+        // Kept simple: a switch on the awaited result inside the task crashed
+        // the region-based isolation checker of the CI toolchain.
+        Task { reply.send(await Self.download(url)) }
     }
 
     private static func download(_ url: URL) async -> Result<Data, RemoteImage.Failure> {
