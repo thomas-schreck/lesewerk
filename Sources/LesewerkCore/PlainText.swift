@@ -12,7 +12,7 @@ extension Node {
                 .joined(separator: "\n")
         case .list(_, let items):
             return items.map { $0.blocks.map(\.plainText).joined(separator: "\n") }.joined(separator: "\n")
-        case .code(_, let text), .html(let text), .math(let text):
+        case .code(_, let text), .html(let text), .math(let text), .diagram(let text):
             return text
         case .rule:
             return ""

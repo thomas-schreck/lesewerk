@@ -24,6 +24,19 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 # License and supplier of each Swift package in Package.resolved.
 PACKAGES = {
+    "beautiful-mermaid-swift": {
+        "name": "beautiful-mermaid-swift",
+        "supplier": "Organization: lukilabs",
+        "license": "MIT",
+        "copyright": "Copyright (c) 2026 Craft Docs",
+    },
+    "elk-swift": {
+        "name": "elk-swift",
+        "supplier": "Organization: lukilabs",
+        "license": "EPL-2.0",
+        "copyright": "Copyright (c) Kiel University and others (Eclipse Layout Kernel, ported to Swift)",
+        "comment": "Linked unchanged; source: https://github.com/lukilabs/elk-swift (see THIRD_PARTY_NOTICES.md).",
+    },
     "swiftmath": {
         "name": "SwiftMath",
         "supplier": "Person: Michael Griebling",

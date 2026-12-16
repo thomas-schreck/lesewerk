@@ -50,7 +50,7 @@ final class InlineEnricher {
             .definitions(defs.map { Definition(term: enrich($0.term), descriptions: enrich($0.descriptions)) })
         case .footnotes(let notes):
             .footnotes(notes.map { Footnote(number: $0.number, label: $0.label, blocks: enrich($0.blocks)) })
-        case .code, .html, .rule, .math: node
+        case .code, .html, .rule, .math, .diagram: node
         }
     }
 

@@ -251,3 +251,45 @@ SwiftMath ships math fonts in `SwiftMath_SwiftMath.bundle`, which lesewerk
 includes unchanged; each font is under its own license, whose text is in that
 bundle (`OFL.txt`: SIL Open Font License 1.1; `GUST-FONT-LICENSE.txt`: GUST
 Font License, for Latin Modern Math, the font lesewerk uses; `LICENSE`).
+
+## beautiful-mermaid-swift 1.0.4
+
+Mermaid diagrams are drawn by
+[beautiful-mermaid-swift](https://github.com/lukilabs/beautiful-mermaid-swift)
+(tag 1.0.4, pinned in `Package.resolved`), linked unchanged. Licensed under
+the MIT License:
+
+```
+MIT License
+
+Copyright (c) 2026 Craft Docs
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## elk-swift 1.0.2
+
+beautiful-mermaid-swift lays out diagrams with
+[elk-swift](https://github.com/lukilabs/elk-swift) (tag 1.0.2, pinned in
+`Package.resolved`), a Swift port of the Eclipse Layout Kernel, linked
+unchanged. Copyright (c) Kiel University and others. It is licensed under the
+Eclipse Public License 2.0 (https://www.eclipse.org/legal/epl-2.0/); lesewerk
+is not a modification of it and stays under the MIT License. The source code
+of elk-swift is available at https://github.com/lukilabs/elk-swift, tag 1.0.2;
+the license text is in its `LICENSE` file there.

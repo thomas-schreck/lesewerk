@@ -1,6 +1,24 @@
 {
-  "originHash" : "02037f05e735c5849a168f251cf6ca06e94a11462c48412d8983be62f902a605",
+  "originHash" : "dff365fbeb3f87d5178f5851e73dfa70f9ed557dfcf756335378a3573198c169",
   "pins" : [
+    {
+      "identity" : "beautiful-mermaid-swift",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/lukilabs/beautiful-mermaid-swift",
+      "state" : {
+        "revision" : "6a23a29e91af8f5b3e9fc09945332ca193bd69ec",
+        "version" : "1.0.4"
+      }
+    },
+    {
+      "identity" : "elk-swift",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/lukilabs/elk-swift",
+      "state" : {
+        "revision" : "32f8042e3509a4819f00ff9cd46e829ec2b26da0",
+        "version" : "1.0.2"
+      }
+    },
     {
       "identity" : "swiftmath",
       "kind" : "remoteSourceControl",
