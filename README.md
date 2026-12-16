@@ -4,6 +4,7 @@
 
 [![CI](https://github.com/thomas-schreck/lesewerk/actions/workflows/ci.yml/badge.svg)](https://github.com/thomas-schreck/lesewerk/actions/workflows/ci.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/thomas-schreck/lesewerk/badge)](https://scorecard.dev/viewer/?uri=github.com/thomas-schreck/lesewerk)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18231/badge)](https://www.bestpractices.dev/projects/18231)
 
 A plain Markdown viewer for macOS: one window per file, light and dark mode
 from the system, Vim keys for reading. Nothing else: no editor, no history,
