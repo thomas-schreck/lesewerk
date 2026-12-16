@@ -9,38 +9,68 @@ import LesewerkCore
 // RemoteImage.maxBytes, RemoteImage.timeout for all of it, no cookies, no
 // cache, no credentials.
 
-/// Refuses redirects that RemoteImage.mayFetch refuses, and more than
-/// RemoteImage.maxRedirects. One per download; URLSession calls it serially.
-final class Redirects: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
-    private var count = 0
+/// One download: refuses redirects that RemoteImage.mayFetch refuses and
+/// more than RemoteImage.maxRedirects, answers no authentication challenge,
+/// stops past RemoteImage.maxBytes, and replies once when the task ends.
+/// Callbacks, not async/await: the region-based isolation checker of the CI
+/// toolchain crashed on the async version. URLSession calls a task's
+/// delegate serially, so the state needs no lock.
+final class Download: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+    private let reply: (Data?, String?) -> Void
+    private var data = Data()
+    private var redirects = 0
+    private var failure: RemoteImage.Failure?
+
+    init(reply: @escaping (Data?, String?) -> Void) { self.reply = reply }
 
     func urlSession(
         _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
-        newRequest request: URLRequest
-    ) async -> URLRequest? {
-        count += 1
-        guard count <= RemoteImage.maxRedirects, let url = request.url, RemoteImage.mayFetch(url) else { return nil }
-        return request
+        newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        redirects += 1
+        // nil: the redirect response itself ends the task, as a failure below.
+        if redirects <= RemoteImage.maxRedirects, let url = request.url, RemoteImage.mayFetch(url) {
+            completionHandler(request)
+        } else {
+            completionHandler(nil)
+        }
     }
 
-    // Answers no authentication challenge: no stored or typed credentials.
     func urlSession(
-        _ session: URLSession, task: URLSessionTask, didReceive challenge: URLAuthenticationChallenge
-    ) async -> (URLSession.AuthChallengeDisposition, URLCredential?) {
-        challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust
-            ? (.performDefaultHandling, nil) : (.cancelAuthenticationChallenge, nil)
+        _ session: URLSession, task: URLSessionTask, didReceive challenge: URLAuthenticationChallenge,
+        completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
+    ) {
+        let trust = challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust
+        completionHandler(trust ? .performDefaultHandling : .cancelAuthenticationChallenge, nil)
     }
-}
 
-/// XPC hands the reply block over on its own threads.
-final class Reply: @unchecked Sendable {
-    let send: (Data?, String?) -> Void
-    init(_ send: @escaping (Data?, String?) -> Void) { self.send = send }
+    func urlSession(
+        _ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
+        completionHandler: @escaping (URLSession.ResponseDisposition) -> Void
+    ) {
+        if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+            failure = .failed
+        } else if response.expectedContentLength > RemoteImage.maxBytes {
+            failure = .tooLarge
+        }
+        completionHandler(failure == nil ? .allow : .cancel)
+    }
 
-    func send(_ result: Result<Data, RemoteImage.Failure>) {
-        switch result {
-        case .success(let data): send(data, nil)
-        case .failure(let failure): send(nil, failure.rawValue)
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        self.data.append(data)
+        if self.data.count > RemoteImage.maxBytes {
+            failure = .tooLarge
+            dataTask.cancel()
+        }
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        if let failure {
+            reply(nil, failure.rawValue)
+        } else if error != nil {
+            reply(nil, RemoteImage.Failure.failed.rawValue)
+        } else {
+            reply(data, nil)
         }
     }
 }
@@ -59,32 +89,13 @@ final class Service: NSObject, ImageFetchingService {
     }()
 
     func fetch(_ string: String, reply: @escaping (Data?, String?) -> Void) {
-        let reply = Reply(reply)
         guard let url = URL(string: string), RemoteImage.mayFetch(url) else {
-            reply.send(nil, RemoteImage.Failure.notAllowed.rawValue)
+            reply(nil, RemoteImage.Failure.notAllowed.rawValue)
             return
         }
-        // Kept simple: a switch on the awaited result inside the task crashed
-        // the region-based isolation checker of the CI toolchain.
-        Task { reply.send(await Self.download(url)) }
-    }
-
-    private static func download(_ url: URL) async -> Result<Data, RemoteImage.Failure> {
-        do {
-            let (bytes, response) = try await session.bytes(for: URLRequest(url: url), delegate: Redirects())
-            guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
-                return .failure(.failed)
-            }
-            if response.expectedContentLength > RemoteImage.maxBytes { return .failure(.tooLarge) }
-            var data = Data()
-            for try await byte in bytes {
-                data.append(byte)
-                if data.count > RemoteImage.maxBytes { return .failure(.tooLarge) }
-            }
-            return .success(data)
-        } catch {
-            return .failure(.failed)
-        }
+        let task = Self.session.dataTask(with: url)
+        task.delegate = Download(reply: reply)
+        task.resume()
     }
 }
 
