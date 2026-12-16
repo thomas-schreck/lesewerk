@@ -42,6 +42,7 @@ private let german: [String: String] = [
     "Allow": "Freigeben",
     "Allow Folder…": "Ordner freigeben …",
     "Not now": "Jetzt nicht",
+    "Remove Image Folder Access": "Bildordner-Freigaben entfernen",
     "This document shows images from “%@”.": "Dieses Dokument zeigt Bilder aus „%@“.",
     "Not a file.": "Keine Datei.",
     "The image is too large.": "Das Bild ist zu groß.",

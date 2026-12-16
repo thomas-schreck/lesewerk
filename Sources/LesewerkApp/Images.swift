@@ -11,6 +11,29 @@ final class FolderAccess {
     private static let key = "imageFolders"
     private var started: [String: URL] = [:]
 
+    /// The user's home folder; in the sandbox NSHomeDirectory() is the
+    /// app's container.
+    nonisolated static let home: URL = {
+        if let entry = getpwuid(getuid()), let dir = entry.pointee.pw_dir {
+            return URL(fileURLWithPath: String(cString: dir), isDirectory: true)
+        }
+        return URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)
+    }()
+
+    /// A folder's full path, with "~" for the home folder.
+    nonisolated static func display(_ folder: URL) -> String {
+        let path = folder.standardizedFileURL.path
+        let home = Self.home.standardizedFileURL.path
+        return path.hasPrefix(home + "/") ? "~" + path.dropFirst(home.count) : path
+    }
+
+    /// Takes back every folder the user allowed.
+    func removeAll() {
+        for url in started.values { url.stopAccessingSecurityScopedResource() }
+        started = [:]
+        UserDefaults.standard.removeObject(forKey: Self.key)
+    }
+
     /// Starts access to a remembered folder that contains `url`; true if one does.
     @discardableResult
     func open(for url: URL) -> Bool {
@@ -244,5 +267,18 @@ extension Array where Element == Span {
             }
         }
         return images.isEmpty ? nil : images
+    }
+}
+
+/// "Remove Image Folder Access" in the app menu: images already shown stay
+/// until their window reloads; no folder is read again.
+struct ImageFolderCommands: Commands {
+    var body: some Commands {
+        CommandGroup(after: .appSettings) {
+            Button(L("Remove Image Folder Access")) {
+                FolderAccess.shared.removeAll()
+                Task { await ImageLoader.shared.forget() }
+            }
+        }
     }
 }

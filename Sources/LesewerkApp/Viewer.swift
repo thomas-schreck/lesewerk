@@ -48,9 +48,10 @@ struct Viewer: View {
                     SwiftUI.Text(
                         L(
                             "This document shows images from “%@”.",
-                            folder.lastPathComponent.isEmpty ? folder.path : folder.lastPathComponent)
+                            FolderAccess.display(folder))
                     )
                     .lineLimit(1)
+                    .truncationMode(.head)
                     Spacer()
                     Button(L("Allow Folder…")) { model.allowImageFolder() }
                     Button {

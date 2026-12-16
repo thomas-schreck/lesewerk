@@ -96,4 +96,40 @@ public enum ImagePolicy {
         visit(document.blocks)
         return out
     }
+
+    /// The folder to offer for reading the `unreadable` images of the
+    /// document at `document`: their common folder with the document's, but
+    /// never one that a document should be able to pick for the user (it
+    /// chooses the image paths): the home folder or anything above it, a
+    /// folder right below the root, or a hidden folder or ~/Library unless
+    /// the document itself is in it. Then only the images below the
+    /// document's own folder count. nil if nothing is left to offer.
+    public static func folderToOffer(document: URL, unreadable: [URL], home: URL) -> URL? {
+        let documentFolder = document.deletingLastPathComponent().standardizedFileURL.pathComponents
+        let home = home.standardizedFileURL.pathComponents
+        func common(_ images: [URL]) -> [String]? {
+            guard !images.isEmpty else { return nil }
+            var common = documentFolder
+            for url in images {
+                let parts = url.standardizedFileURL.deletingLastPathComponent().pathComponents
+                common = Array(zip(common, parts).prefix { $0 == $1 }.map(\.0))
+            }
+            return common
+        }
+        func acceptable(_ folder: [String]) -> Bool {
+            guard folder.count >= 3, !home.starts(with: folder) else { return false }
+            if folder.starts(with: home) {
+                let below = folder.dropFirst(home.count)
+                if below.contains(where: { $0.hasPrefix(".") }) || below.first == "Library" {
+                    return folder == documentFolder
+                }
+            }
+            return true
+        }
+        func url(_ folder: [String]) -> URL { URL(fileURLWithPath: NSString.path(withComponents: folder), isDirectory: true) }
+        if let folder = common(unreadable), acceptable(folder) { return url(folder) }
+        let below = unreadable.filter { $0.standardizedFileURL.pathComponents.starts(with: documentFolder) }
+        if let folder = common(below), acceptable(folder) { return url(folder) }
+        return nil
+    }
 }
