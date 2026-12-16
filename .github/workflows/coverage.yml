@@ -24,6 +24,8 @@ jobs:
           persist-credentials: false
 
       - name: Test with coverage
+        env:
+          LESEWERK_SANITIZER: coverage   # instrumented: tests skip their speed assertions
         run: swift test --enable-code-coverage
 
       - name: Coverage summary
