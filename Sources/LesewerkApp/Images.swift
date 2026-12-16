@@ -64,7 +64,7 @@ final class FolderAccess {
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
         panel.directoryURL = folder
-        panel.message = L("lesewerk may read the images in this folder and its subfolders.")
+        panel.message = L("lesewerk may read the images and Markdown files in this folder and its subfolders.")
         panel.prompt = L("Allow")
         guard await panel.begin() == .OK, let url = panel.url,
             let data = try? url.bookmarkData(options: [.withSecurityScope, .securityScopeAllowOnlyReadAccess])
@@ -270,12 +270,12 @@ extension Array where Element == Span {
     }
 }
 
-/// "Remove Image Folder Access" in the app menu: images already shown stay
+/// "Remove Folder Access" in the app menu: images already shown stay
 /// until their window reloads; no folder is read again.
 struct ImageFolderCommands: Commands {
     var body: some Commands {
         CommandGroup(after: .appSettings) {
-            Button(L("Remove Image Folder Access")) {
+            Button(L("Remove Folder Access")) {
                 FolderAccess.shared.removeAll()
                 Task { await ImageLoader.shared.forget() }
             }
