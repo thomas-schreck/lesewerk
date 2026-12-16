@@ -1,5 +1,6 @@
 import AppKit
 import LesewerkCore
+import LesewerkRender
 import SwiftUI
 
 /// State of one window. An ObservableObject instead of @State: SwiftUI's
@@ -306,10 +307,6 @@ final class ViewerModel: ObservableObject {
             show(L("Link blocked: %@", destination))
         }
     }
-
-    /// Links whose text is another address than their target (see
-    /// LinkPolicy.isDeceptive) are rendered with this scheme.
-    nonisolated static let confirmScheme = "lesewerk-confirm"
 
     func confirmAndOpen(_ url: URL) {
         let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []

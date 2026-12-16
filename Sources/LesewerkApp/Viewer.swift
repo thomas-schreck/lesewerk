@@ -1,5 +1,6 @@
 import AppKit
 import LesewerkCore
+import LesewerkRender
 import SwiftUI
 
 struct Viewer: View {
@@ -122,7 +123,7 @@ struct Viewer: View {
         .environment(
             \.openURL,
             OpenURLAction { url in
-                if url.scheme == ViewerModel.confirmScheme {
+                if url.scheme == RenderContext.confirmScheme {
                     model.confirmAndOpen(url)
                 } else {
                     model.open(url.absoluteString.removingPercentEncoding ?? url.absoluteString)

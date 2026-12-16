@@ -6,14 +6,14 @@ import SwiftUI
 /// grants the opened file; a folder chosen in an open panel is remembered
 /// as a security-scoped bookmark (read-only) in the app's defaults.
 @MainActor
-final class FolderAccess {
-    static let shared = FolderAccess()
+public final class FolderAccess {
+    public static let shared = FolderAccess()
     private static let key = "imageFolders"
     private var started: [String: URL] = [:]
 
     /// The user's home folder; in the sandbox NSHomeDirectory() is the
     /// app's container.
-    nonisolated static let home: URL = {
+    public nonisolated static let home: URL = {
         if let entry = getpwuid(getuid()), let dir = entry.pointee.pw_dir {
             return URL(fileURLWithPath: String(cString: dir), isDirectory: true)
         }
@@ -21,14 +21,14 @@ final class FolderAccess {
     }()
 
     /// A folder's full path, with "~" for the home folder.
-    nonisolated static func display(_ folder: URL) -> String {
+    public nonisolated static func display(_ folder: URL) -> String {
         let path = folder.standardizedFileURL.path
         let home = Self.home.standardizedFileURL.path
         return path.hasPrefix(home + "/") ? "~" + path.dropFirst(home.count) : path
     }
 
     /// Takes back every folder the user allowed.
-    func removeAll() {
+    public func removeAll() {
         for url in started.values { url.stopAccessingSecurityScopedResource() }
         started = [:]
         UserDefaults.standard.removeObject(forKey: Self.key)
@@ -36,7 +36,7 @@ final class FolderAccess {
 
     /// Starts access to a remembered folder that contains `url`; true if one does.
     @discardableResult
-    func open(for url: URL) -> Bool {
+    public func open(for url: URL) -> Bool {
         let path = url.standardizedFileURL.path
         if started.keys.contains(where: { path.hasPrefix($0 + "/") }) { return true }
         var bookmarks = UserDefaults.standard.dictionary(forKey: Self.key) as? [String: Data] ?? [:]
@@ -57,18 +57,9 @@ final class FolderAccess {
         return false
     }
 
-    /// Asks for a folder, suggesting `folder`; true if the user chose one.
-    func ask(suggesting folder: URL) async -> Bool {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.allowsMultipleSelection = false
-        panel.directoryURL = folder
-        panel.message = L("lesewerk may read the images and Markdown files in this folder and its subfolders.")
-        panel.prompt = L("Allow")
-        guard await panel.begin() == .OK, let url = panel.url,
-            let data = try? url.bookmarkData(options: [.withSecurityScope, .securityScopeAllowOnlyReadAccess])
-        else { return false }
+    /// Remembers a folder the user chose and starts access to it.
+    public func remember(_ url: URL) -> Bool {
+        guard let data = try? url.bookmarkData(options: [.withSecurityScope, .securityScopeAllowOnlyReadAccess]) else { return false }
         var bookmarks = UserDefaults.standard.dictionary(forKey: Self.key) as? [String: Data] ?? [:]
         bookmarks[url.standardizedFileURL.path] = data
         UserDefaults.standard.set(bookmarks, forKey: Self.key)
@@ -79,8 +70,8 @@ final class FolderAccess {
 
 /// Reads and decodes local images off the main thread, with the checks of
 /// ImagePolicy before ImageIO sees the data.
-actor ImageLoader {
-    static let shared = ImageLoader()
+public actor ImageLoader {
+    public static let shared = ImageLoader()
 
     enum Outcome: Sendable {
         case image(CGImage, size: CGSize)
@@ -102,7 +93,7 @@ actor ImageLoader {
         return outcome
     }
 
-    func forget() { cache.removeAll() }
+    public func forget() { cache.removeAll() }
 
     /// An image from the web: the fetcher service downloads it, the decoder
     /// service decodes it, as for local images. Only after the user asked.
@@ -290,6 +281,8 @@ struct ImageBlockView: View {
 
     var body: some View {
         switch ImagePolicy.source(of: source, base: ctx.base) {
+        case _ where !ctx.images:
+            placeholder(L("Image not shown in the preview: %@", label))
         case .local(let url):
             content(url).task(id: "\(ctx.imageEpoch)|\(url.path)") { await loader.load(url, epoch: ctx.imageEpoch) }
         case .remote(let url) where ctx.remoteImages:
@@ -338,18 +331,5 @@ extension Array where Element == Span {
             }
         }
         return images.isEmpty ? nil : images
-    }
-}
-
-/// "Remove Folder Access" in the app menu: images already shown stay
-/// until their window reloads; no folder is read again.
-struct ImageFolderCommands: Commands {
-    var body: some Commands {
-        CommandGroup(after: .appSettings) {
-            Button(L("Remove Folder Access")) {
-                FolderAccess.shared.removeAll()
-                Task { await ImageLoader.shared.forget() }
-            }
-        }
     }
 }

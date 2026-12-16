@@ -12,7 +12,7 @@ import Testing
     static func usedKeys() throws -> Set<String> {
         var keys = Set<String>()
         let pattern = try NSRegularExpression(pattern: #"\bL\(\s*"((?:[^"\\]|\\.)*)""#)
-        for dir in ["LesewerkCore", "LesewerkApp"] {
+        for dir in ["LesewerkCore", "LesewerkRender", "LesewerkApp", "LesewerkQuickLook"] {
             let folder = sources.appendingPathComponent(dir)
             for file in try FileManager.default.contentsOfDirectory(atPath: folder.path) where file.hasSuffix(".swift") {
                 let text = try String(contentsOf: folder.appendingPathComponent(file), encoding: .utf8)
