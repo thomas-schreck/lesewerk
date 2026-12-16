@@ -131,12 +131,15 @@ open class MathTransformer: InlineTransformer {
         continue
       }
       var plainStart = max(fragmentStart, skipUntil)
+      // Offsets only grow within a fragment: walk the string index along instead of counting
+      // from its start for every formula, which is quadratic for many formulas in one text.
+      var cursor = Cursor(str)
       while true {
         if next < matches.count && matches[next].start < fragmentEnd {
           let match = matches[next]
           if plainStart < match.start {
-            res.append(fragment: .text(Self.slice(str, plainStart - fragmentStart,
-                                                  match.start - fragmentStart)))
+            res.append(fragment: .text(cursor.slice(plainStart - fragmentStart,
+                                                    match.start - fragmentStart)))
           }
           res.append(fragment: .custom(MathFragment(tex: match.tex,
                                                     display: match.display,
@@ -149,8 +152,8 @@ open class MathTransformer: InlineTransformer {
           }
         } else {
           if plainStart < fragmentEnd {
-            res.append(fragment: .text(Self.slice(str, plainStart - fragmentStart,
-                                                  fragmentEnd - fragmentStart)))
+            res.append(fragment: .text(cursor.slice(plainStart - fragmentStart,
+                                                    fragmentEnd - fragmentStart)))
           }
           break
         }
@@ -159,11 +162,26 @@ open class MathTransformer: InlineTransformer {
     return res
   }
 
-  /// Returns the part of `str` between the character offsets `from` and `to`.
-  private static func slice(_ str: Substring, _ from: Int, _ to: Int) -> Substring {
-    let start = str.index(str.startIndex, offsetBy: from)
-    let end = str.index(start, offsetBy: to - from)
-    return str[start..<end]
+  /// Slices a string at character offsets which never decrease, moving an index along.
+  private struct Cursor {
+    let str: Substring
+    var index: Substring.Index
+    var offset = 0
+
+    init(_ str: Substring) {
+      self.str = str
+      self.index = str.startIndex
+    }
+
+    /// Returns the part of `str` between the character offsets `from` and `to`; `from` must not
+    /// be smaller than the `to` of the previous call.
+    mutating func slice(_ from: Int, _ to: Int) -> Substring {
+      let start = self.str.index(self.index, offsetBy: from - self.offset)
+      let end = self.str.index(start, offsetBy: to - from)
+      self.index = end
+      self.offset = to
+      return self.str[start..<end]
+    }
   }
 
   /// Finds the formulas in `chars`, from left to right. `isText` tells which characters are

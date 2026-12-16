@@ -290,6 +290,12 @@ open class LinkTransformer: InlineTransformer {
           switch fragment {
             case .delimiter("(", _, _):
               open += 1
+              // CommonMark implementations limit the nesting of parentheses in a
+              // destination (cmark: 32). Without a limit, every `[a](` in a text
+              // like `[a]([a]([a](…` scans the rest of the text: quadratic.
+              if open > 32 {
+                return nil
+              }
             case .delimiter(")", _, _):
               open -= 1
               if open < 0 {
@@ -365,6 +371,10 @@ open class LinkTransformer: InlineTransformer {
       switch fragment {
         case .delimiter(ch, _, _):
           return title
+        // A title in parentheses cannot contain an unescaped `(` (CommonMark). This also
+        // keeps `[a](x (` repeated from scanning the rest of the text for every link.
+        case .delimiter("(", _, let type) where ch == ")" && !type.contains(.escaped):
+          return nil
         default:
           title += fragment.description
       }
