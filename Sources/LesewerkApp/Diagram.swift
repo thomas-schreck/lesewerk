@@ -10,23 +10,26 @@ actor DiagramRenderer {
     static let shared = DiagramRenderer()
 
     enum Outcome: Sendable {
-        case image(CGImage, size: CGSize)
+        case image(CGImage, size: CGSize, scale: CGFloat)
         case failed(String)
     }
 
     /// Larger diagrams are not drawn: a chain of 2000 nodes is 170,000 pt
     /// tall, and its image would take gigabytes.
     static let maxSide: CGFloat = 8000
-    private static let scale: CGFloat = 2
+    /// At most this many pixels per diagram (128 MB): large diagrams are drawn
+    /// at 1x instead of 2x, and refused if even that is more.
+    static let maxPixels: CGFloat = 32_000_000
 
-    private var cache: [String: Outcome] = [:]
+    /// Drawn diagrams kept, by bytes: 256 MB, 50 diagrams.
+    private var cache = CostCache<String, Outcome>(costLimit: 256 << 20, countLimit: 50)
 
     func render(_ source: String, dark: Bool) -> Outcome {
         let key = "\(dark ? "D" : "L")|\(source)"
         if let hit = cache[key] { return hit }
         let outcome = draw(source, dark: dark)
-        if cache.count > 50 { cache.removeAll() }
-        cache[key] = outcome
+        let cost = if case .image(let image, _, _) = outcome { image.bytesPerRow * image.height } else { 1 }
+        cache.insert(outcome, for: key, cost: cost)
         return outcome
     }
 
@@ -46,8 +49,10 @@ actor DiagramRenderer {
         guard bounds.width <= Self.maxSide, bounds.height <= Self.maxSide else {
             return .failed(L("The diagram is too large to draw."))
         }
-        let width = Int((bounds.width * Self.scale).rounded(.up))
-        let height = Int((bounds.height * Self.scale).rounded(.up))
+        let scale = min(2, (Self.maxPixels / max(bounds.width * bounds.height, 1)).squareRoot())
+        guard scale >= 1 else { return .failed(L("The diagram is too large to draw.")) }
+        let width = Int((bounds.width * scale).rounded(.up))
+        let height = Int((bounds.height * scale).rounded(.up))
         guard width > 0, height > 0,
             let ctx = CGContext(
                 data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
@@ -57,11 +62,11 @@ actor DiagramRenderer {
         // The library draws with y = 0 at the top; a bitmap context has it at
         // the bottom (its own image renderer misses this flip on macOS).
         ctx.translateBy(x: 0, y: CGFloat(height))
-        ctx.scaleBy(x: Self.scale, y: -Self.scale)
+        ctx.scaleBy(x: scale, y: -scale)
         ctx.translateBy(x: -bounds.minX, y: -bounds.minY)
         prepared.render(ctx, bounds)
         guard let image = ctx.makeImage() else { return .failed(L("The diagram could not be drawn: %@", "CGContext")) }
-        return .image(image, size: bounds.size)
+        return .image(image, size: bounds.size, scale: scale)
     }
 }
 
@@ -93,9 +98,9 @@ struct DiagramView: View {
             switch loader.outcome {
             case nil:
                 ProgressView().controlSize(.small).frame(maxWidth: .infinity, minHeight: 60)
-            case .image(let image, let size)?:
+            case .image(let image, let size, let scale)?:
                 ScrollView(.horizontal, showsIndicators: false) {
-                    Image(decorative: image, scale: 2)
+                    Image(decorative: image, scale: scale)
                         .containerRelativeFrame(.horizontal) { width, _ in max(width, size.width) }
                 }
                 .accessibilityLabel(source)
