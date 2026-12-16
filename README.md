@@ -1,0 +1,72 @@
+<p align="center"><img src="Resources/icon/README-icon.png" width="96" alt=""></p>
+
+# lesewerk
+
+[![CI](https://github.com/thomas-schreck/lesewerk/actions/workflows/ci.yml/badge.svg)](https://github.com/thomas-schreck/lesewerk/actions/workflows/ci.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/thomas-schreck/lesewerk/badge)](https://scorecard.dev/viewer/?uri=github.com/thomas-schreck/lesewerk)
+
+A plain Markdown viewer for macOS: one window per file, light and dark mode
+from the system, Vim keys for reading. Nothing else: no editor, no history,
+no themes.
+
+> **Status:** early, single-maintainer project.
+
+## Features
+
+- Renders CommonMark plus GitHub's tables, task lists and strikethrough
+- Follows the system appearance (light/dark), no settings
+- Vim keys (below); text can be selected and copied
+- Search with highlighting, `n`/`N` to step through the matches
+- Links: web and mail links open in the default apps, links to other
+  Markdown files open in lesewerk, `#anchors` jump to headings
+- Opens `.md` files from Finder (it registers as their default viewer)
+
+## Keys
+
+| Key | Action |
+|---|---|
+| `j` / `k`, `Ctrl-e` / `Ctrl-y` | scroll down / up |
+| `Ctrl-d` / `Ctrl-u` | half a page down / up |
+| `Ctrl-f` / `Ctrl-b`, `Space` | a page down / up |
+| `gg` / `G` | top / bottom |
+| `/` then Return | search; `Esc` in the field cancels |
+| `n` / `N` | next / previous match |
+| `Esc` | clear the search |
+| `q` | close the window |
+
+A count works as in Vim: `5j`, `3 Ctrl-d`.
+
+## Security
+
+lesewerk treats every file as hostile. The parser is pure Swift (no C
+Markdown library, no WebKit, no JavaScript), deep nesting and huge files are
+bounded, images are never loaded, links can only open web/mail URLs and
+Markdown files, and the app runs in the App Sandbox with read-only access to
+the files you open and no network. Details, known gaps and how it is tested:
+[SECURITY.md](SECURITY.md).
+
+## Install
+
+Download the DMG from the [releases](https://github.com/thomas-schreck/lesewerk/releases)
+(see the release notes for the first start), or build it:
+
+```sh
+make install-app     # needs the Command Line Tools, no Xcode
+```
+
+## Limitations
+
+- Images show their alt text only (see SECURITY.md for why).
+- No syntax highlighting in code blocks.
+- Links to other Markdown files open only if macOS lets the sandboxed app
+  read them (usually: files opened before).
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [GOVERNANCE.md](GOVERNANCE.md).
+Security issues: [SECURITY.md](SECURITY.md).
+
+## License
+
+MIT, see [LICENSE](LICENSE). The vendored parser is Apache-2.0, see
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

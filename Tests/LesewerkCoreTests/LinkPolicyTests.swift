@@ -1,0 +1,38 @@
+import Foundation
+import LesewerkCore
+import Testing
+
+@Suite struct LinkPolicyTests {
+    let base = URL(fileURLWithPath: "/docs/project/README.md")
+
+    @Test func webAndMailOpenExternally() {
+        #expect(LinkPolicy.target(of: "https://example.org/a", base: base) == .external(URL(string: "https://example.org/a")!))
+        #expect(LinkPolicy.target(of: "HTTP://example.org", base: base) == .external(URL(string: "HTTP://example.org")!))
+        #expect(LinkPolicy.target(of: "mailto:a@b.c", base: base) == .external(URL(string: "mailto:a@b.c")!))
+    }
+
+    @Test func markdownFilesOpenInLesewerk() {
+        #expect(LinkPolicy.target(of: "docs/USAGE.md", base: base) == .markdown(URL(fileURLWithPath: "/docs/project/docs/USAGE.md")))
+        #expect(LinkPolicy.target(of: "../other.markdown#part", base: base) == .markdown(URL(fileURLWithPath: "/docs/other.markdown")))
+        #expect(LinkPolicy.target(of: "My%20Notes.md", base: base) == .markdown(URL(fileURLWithPath: "/docs/project/My Notes.md")))
+        #expect(LinkPolicy.target(of: "file:///tmp/x.md", base: base) == .markdown(URL(fileURLWithPath: "/tmp/x.md")))
+    }
+
+    @Test func anchors() {
+        #expect(LinkPolicy.target(of: "#installation", base: base) == .anchor("installation"))
+        #expect(LinkPolicy.target(of: "#", base: base) == .blocked)
+    }
+
+    @Test(arguments: [
+        "file:///Applications/Calculator.app", "file:///bin/sh", "../tool.command", "script.sh",
+        "javascript:alert(1)", "x-apple.systempreferences:com.apple.preference.security", "vnc://host",
+        "smb://server/share", "ftp://example.org", "data:text/html,<b>x</b>", "http:no-host", "",
+    ])
+    func everythingElseIsBlocked(destination: String) {
+        #expect(LinkPolicy.target(of: destination, base: base) == .blocked)
+    }
+
+    @Test func relativeLinksNeedAFileBase() {
+        #expect(LinkPolicy.target(of: "other.md", base: nil) == .blocked)
+    }
+}

@@ -1,0 +1,191 @@
+import LesewerkCore
+import SwiftUI
+
+/// Draws the document model with semantic colors only, so light and dark
+/// mode follow the system without any theme code. The model bounds the
+/// nesting depth, so these views may recurse.
+struct NodeView: View {
+    let node: Node
+    let ctx: RenderContext
+
+    var body: some View {
+        switch node {
+        case .heading(let level, let inline):
+            VStack(alignment: .leading, spacing: 6) {
+                SwiftUI.Text(ctx.attributed(inline))
+                    .font(.system(size: [30, 24, 20, 17, 15, 14][level - 1], weight: .semibold))
+                    .padding(.top, level <= 2 ? 10 : 4)
+                if level <= 2 { Divider() }
+            }
+        case .paragraph(let inline):
+            SwiftUI.Text(ctx.attributed(inline)).font(.system(size: 15)).lineSpacing(3)
+        case .quote(let nodes):
+            HStack(alignment: .top, spacing: 12) {
+                RoundedRectangle(cornerRadius: 1.5).fill(Color.secondary.opacity(0.4)).frame(width: 3)
+                NodesView(nodes: nodes, ctx: ctx).foregroundStyle(.secondary)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        case .list(let tight, let items):
+            VStack(alignment: .leading, spacing: tight ? 4 : 10) {
+                ForEach(items.indices, id: \.self) { i in
+                    ListItemView(item: items[i], ctx: ctx)
+                }
+            }
+        case .code(_, let text), .html(let text):
+            ScrollView(.horizontal, showsIndicators: false) {
+                SwiftUI.Text(ctx.highlighted(AttributedString(text)))
+                    .font(.system(size: 13, design: .monospaced))
+                    .fixedSize()
+                    .padding(12)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.secondary.opacity(0.1), in: RoundedRectangle(cornerRadius: 6))
+        case .rule:
+            Divider().padding(.vertical, 6)
+        case .table(let table):
+            TableView(table: table, ctx: ctx)
+        case .definitions(let definitions):
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(definitions.indices, id: \.self) { i in
+                    SwiftUI.Text(ctx.attributed(definitions[i].term)).bold()
+                    NodesView(nodes: definitions[i].descriptions, ctx: ctx).padding(.leading, 20)
+                }
+            }
+        }
+    }
+}
+
+struct NodesView: View {
+    let nodes: [Node]
+    let ctx: RenderContext
+    var spacing: CGFloat = 10
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: spacing) {
+            ForEach(nodes.indices, id: \.self) { i in
+                NodeView(node: nodes[i], ctx: ctx)
+            }
+        }
+    }
+}
+
+struct ListItemView: View {
+    let item: ListItem
+    let ctx: RenderContext
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Group {
+                if let checked = item.checked {
+                    Image(systemName: checked ? "checkmark.square" : "square")
+                } else {
+                    SwiftUI.Text(item.marker).monospacedDigit()
+                }
+            }
+            .foregroundStyle(.secondary)
+            .frame(minWidth: 20, alignment: .trailing)
+            NodesView(nodes: item.blocks, ctx: ctx, spacing: 6)
+        }
+    }
+}
+
+struct TableView: View {
+    let table: LesewerkCore.Table
+    let ctx: RenderContext
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
+                row(table.header, bold: true)
+                Divider()
+                ForEach(table.rows.indices, id: \.self) { i in
+                    row(table.rows[i], bold: false)
+                        .background(i % 2 == 1 ? Color.secondary.opacity(0.07) : .clear)
+                }
+            }
+            .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.secondary.opacity(0.3)))
+        }
+    }
+
+    private func row(_ cells: [Inline], bold: Bool) -> some View {
+        GridRow {
+            ForEach(cells.indices, id: \.self) { c in
+                SwiftUI.Text(ctx.attributed(cells[c]))
+                    .font(.system(size: 14, weight: bold ? .semibold : .regular))
+                    .padding(.horizontal, 10).padding(.vertical, 5)
+                    .gridColumnAlignment(alignment(c))
+            }
+        }
+    }
+
+    private func alignment(_ column: Int) -> HorizontalAlignment {
+        switch table.alignments[column] {
+        case .leading: .leading
+        case .center: .center
+        case .trailing: .trailing
+        }
+    }
+}
+
+/// Inline spans to AttributedString, plus highlighting of the search term.
+struct RenderContext {
+    let query: String
+
+    func attributed(_ inline: Inline) -> AttributedString {
+        highlighted(build(inline, intent: []))
+    }
+
+    func highlighted(_ input: AttributedString) -> AttributedString {
+        guard !query.isEmpty else { return input }
+        var s = input
+        var start = s.startIndex
+        while start < s.endIndex,
+            let r = s[start...].range(of: query, options: [.caseInsensitive, .diacriticInsensitive])
+        {
+            s[r].backgroundColor = Color.yellow.opacity(0.6)
+            s[r].foregroundColor = .black
+            start = r.upperBound
+        }
+        return s
+    }
+
+    private func build(_ inline: Inline, intent: InlinePresentationIntent, strike: Bool = false, underline: Bool = false)
+        -> AttributedString
+    {
+        var out = AttributedString()
+        for span in inline {
+            switch span {
+            case .text(let s):
+                out += styled(s, intent, strike, underline)
+            case .code(let s):
+                var a = styled(s, intent.union(.code), strike, underline)
+                a.backgroundColor = Color.secondary.opacity(0.15)
+                out += a
+            case .emphasis(let i): out += build(i, intent: intent.union(.emphasized), strike: strike, underline: underline)
+            case .strong(let i): out += build(i, intent: intent.union(.stronglyEmphasized), strike: strike, underline: underline)
+            case .strikethrough(let i): out += build(i, intent: intent, strike: true, underline: underline)
+            case .underline(let i): out += build(i, intent: intent, strike: strike, underline: true)
+            case .link(let i, let destination):
+                var a = build(i, intent: intent, strike: strike, underline: underline)
+                // Kept as written; the click goes through LinkPolicy.
+                if let destination, let url = URL(string: destination) { a.link = url }
+                out += a
+            case .image(let alt, let source):
+                var a = AttributedString("▢ " + L("Image not loaded: %@", alt.isEmpty ? (source ?? "") : alt))
+                a.foregroundColor = .secondary
+                out += a
+            case .lineBreak:
+                out += AttributedString("\n")
+            }
+        }
+        return out
+    }
+
+    private func styled(_ s: String, _ intent: InlinePresentationIntent, _ strike: Bool, _ underline: Bool) -> AttributedString {
+        var a = AttributedString(s)
+        if !intent.isEmpty { a.inlinePresentationIntent = intent }
+        if strike { a.strikethroughStyle = .single }
+        if underline { a.underlineStyle = .single }
+        return a
+    }
+}

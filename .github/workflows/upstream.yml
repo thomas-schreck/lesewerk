@@ -1,0 +1,31 @@
+name: Upstream
+
+# The parser is vendored from objecthub/swift-markdownkit (vendor/markdownkit),
+# so Dependabot does not see it. This job fails when upstream has a newer
+# release than the one pinned; update with scripts/vendor-markdownkit.sh TAG.
+on:
+  schedule:
+    - cron: '11 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  markdownkit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Compare pinned and latest release
+        run: |
+          pinned=$(sed -n 's/^tag=//p' vendor/markdownkit/UPSTREAM)
+          latest=$(scripts/vendor-markdownkit.sh --latest)
+          echo "swift-markdownkit: pinned $pinned, latest $latest" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$pinned" != "$latest" ]; then
+            echo "::error::swift-markdownkit $latest is out (pinned: $pinned). Review its changes and run scripts/vendor-markdownkit.sh $latest."
+            exit 1
+          fi

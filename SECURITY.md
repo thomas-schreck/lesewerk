@@ -1,0 +1,112 @@
+# Security policy
+
+lesewerk is built to open Markdown files from anywhere, so every file is
+treated as hostile. Bugs that let a crafted file crash or hang the app,
+exhaust memory, load anything from the network, read files the user did not
+open, or make a click on a link start a program or open a non-Markdown file
+are security issues.
+
+## Reporting a vulnerability
+
+Please **do not open a public issue.** Report privately via GitHub:
+**Security → Report a vulnerability** in this repository
+(private vulnerability reporting).
+
+Include the affected version or commit, a minimal Markdown file that
+reproduces the problem, and the observed behavior. You will get an answer
+within 14 days. Fixes are developed in a private advisory and published
+together with the advisory once a release is available. Reporters are
+credited unless they prefer otherwise.
+
+## Supported versions
+
+Only the latest release and `main` receive security fixes.
+
+## Design
+
+- **Memory-safe parsing.** The whole path from file to screen is Swift:
+  the parser is the pure Swift parser of
+  [swift-markdownkit](https://github.com/objecthub/swift-markdownkit), the
+  views are SwiftUI. There is no C Markdown library (cmark, md4c), no
+  WebKit and no JavaScript in the app.
+- **Only the parser is vendored.** Upstream also ships a SwiftUI view,
+  highlight.js, Mermaid, KaTeX and WebKit glue. `Sources/MarkdownKit` takes
+  only the parser files (`vendor/markdownkit/files.txt`) at a pinned commit
+  (`vendor/markdownkit/UPSTREAM`), with the changes in
+  `vendor/markdownkit/markdownkit.patch`. CI (`make vendor-check`) clones
+  upstream and fails unless the folder is exactly that; a weekly job reports
+  new upstream releases.
+- **Depth and size limits.** The parser handles arbitrarily deep nesting
+  (100,000 nested quotes parse in well under a second), but a tree that deep
+  would overflow the stack of the recursive SwiftUI views. `MarkdownDocument`
+  converts the parse tree into a model of its own in which blocks nest at
+  most 24 levels and inline markup at most 24 levels; anything deeper becomes
+  plain text, collected with an explicit stack. Files larger than 8 MiB are
+  refused before parsing. Parsing runs off the main thread.
+- **No images, no network.** Images are never loaded: remote images would
+  tell a server that the document was opened (tracking pixels), and local
+  ones would run untrusted bytes through the system image decoders. The
+  view shows the alt text instead. Raw HTML is shown as source, never
+  interpreted.
+- **Link policy** (`LinkPolicy`): a click opens `http`, `https` and `mailto`
+  links in the default apps, opens Markdown files (`.md`, `.markdown`, ...)
+  in lesewerk and jumps to `#anchors`. Everything else is blocked with a beep:
+  `file:` links to apps or scripts, `javascript:`, `data:` and any other URL
+  scheme an installed app may handle.
+- **App Sandbox.** The app runs in the App Sandbox with exactly one
+  entitlement besides the sandbox itself: read-only access to files the user
+  opens (`Resources/lesewerk.entitlements`). It has no network access, cannot
+  write files and cannot read other files, even ones next to the document.
+- **Hardened Runtime** without exceptions.
+
+### Known gaps
+
+- Links to other Markdown files open only if the sandbox allows reading
+  them, which in practice means files the user opened before; otherwise
+  macOS shows an error. Granting folder access would widen the sandbox.
+- SwiftUI and AppKit draw the text; their text layout and the system fonts
+  are Apple's code (C, C++ and Objective-C) and out of reach of this
+  project.
+- The vendored parser is upstream code; lesewerk's tests check its output on
+  hostile input but do not audit it line by line.
+
+## How lesewerk is tested
+
+- **Unit and regression tests** (`swift test`, every pull request): every
+  hostile-input bug that gets fixed gets a test with its reproducer.
+  `HostileInputTests` cover deep nesting of quotes, lists, emphasis and
+  links, long unmatched delimiter runs and huge tables, each with a time
+  limit.
+- **Fuzz tests** (`Tests/LesewerkCoreTests/FuzzTests.swift`): seeded,
+  mutation-based tests of the parse path, the search and the anchors. Every
+  `swift test` runs a few hundred inputs; the nightly `Fuzz` workflow runs
+  far more, also under Address Sanitizer. Locally:
+  `LESEWERK_FUZZ_SCALE=100 swift test --filter FuzzTests` (the first line of
+  the output has the seed that reproduces a run). Apple's toolchains ship no
+  libFuzzer runtime, so these are plain Swift Testing tests.
+- **Address Sanitizer** (`Sanitizers` workflow, pull requests and weekly).
+- **CodeQL** code scanning for Swift (pull requests, `main` and weekly).
+
+## Supply chain
+
+- **Dependencies:** none outside the vendored parser. Dependabot keeps the
+  GitHub Actions current; the `Upstream` workflow watches swift-markdownkit.
+- **Pinned actions:** workflows reference actions by commit SHA and check out
+  without persisted credentials.
+- **Releases:** only the maintainer can create `v*` tags (repository
+  ruleset). Release artifacts carry build provenance attestations:
+
+  ```sh
+  gh attestation verify lesewerk-<version>.dmg -R thomas-schreck/lesewerk
+  ```
+- **SBOM:** every release ships `lesewerk-<version>.spdx.json`, an SPDX 2.3
+  SBOM generated by `scripts/sbom.py`, attested for the DMG and ZIP:
+
+  ```sh
+  gh attestation verify lesewerk-<version>.dmg -R thomas-schreck/lesewerk \
+    --predicate-type https://spdx.dev/Document/v2.3
+  ```
+- **OpenSSF Scorecard:** `.github/workflows/scorecard.yml` scores the
+  repository's supply-chain practices weekly and on every push to `main`;
+  results are on [scorecard.dev](https://scorecard.dev/viewer/?uri=github.com/thomas-schreck/lesewerk)
+  and in code scanning.

@@ -1,0 +1,4 @@
+# Upstream of Sources/MarkdownKit (scripts/vendor-markdownkit.sh).
+repository=https://github.com/objecthub/swift-markdownkit.git
+tag=2.3.3
+commit=1fdcb40c5c49c643b4224937d90978c2ce21aa8c

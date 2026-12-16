@@ -1,0 +1,280 @@
+import Foundation
+import MarkdownKit
+
+/// A parsed Markdown file in a small model of our own, built so the views
+/// can walk it recursively without risk: MarkdownKit parses arbitrarily deep
+/// nesting without trouble (50,000 nested quotes take milliseconds), but a
+/// tree that deep would overflow the stack of any recursive renderer. Every
+/// block deeper than `maxBlockDepth` and every inline span deeper than
+/// `maxInlineDepth` is flattened into plain text, collected iteratively.
+public struct MarkdownDocument: Sendable, Equatable {
+    public let blocks: [Node]
+
+    /// Larger files are refused before parsing; parsing time grows faster
+    /// than linearly for some inputs (deeply nested lists).
+    public static let maxBytes = 8 << 20
+    public static let maxBlockDepth = 24
+    public static let maxInlineDepth = 24
+
+    public enum LoadError: Error, Equatable {
+        case tooLarge(bytes: Int)
+    }
+
+    public init(blocks: [Node]) {
+        self.blocks = blocks
+    }
+
+    /// Decodes as UTF-8 (invalid bytes become U+FFFD) and parses.
+    public static func load(_ data: Data) throws(LoadError) -> MarkdownDocument {
+        guard data.count <= maxBytes else { throw .tooLarge(bytes: data.count) }
+        return parse(String(decoding: data, as: UTF8.self))
+    }
+
+    public static func parse(_ source: String) -> MarkdownDocument {
+        let root = FullMarkdownParser.standard.parse(source)
+        guard case .document(let blocks) = root else { return MarkdownDocument(blocks: []) }
+        return MarkdownDocument(blocks: convert(blocks, depth: 0))
+    }
+}
+
+public indirect enum Node: Sendable, Equatable {
+    case heading(level: Int, Inline)
+    case paragraph(Inline)
+    case quote([Node])
+    case list(tight: Bool, items: [ListItem])
+    case code(language: String?, text: String)
+    /// Raw HTML is shown as source, never interpreted.
+    case html(String)
+    case rule
+    case table(Table)
+    case definitions([Definition])
+}
+
+public struct ListItem: Sendable, Equatable {
+    /// "•", "1." or "3)".
+    public let marker: String
+    /// nil for a plain item, else the state of a task list checkbox.
+    public let checked: Bool?
+    public let blocks: [Node]
+}
+
+public enum ColumnAlignment: Sendable, Equatable {
+    case leading, center, trailing
+}
+
+public struct Table: Sendable, Equatable {
+    public let header: [Inline]
+    public let alignments: [ColumnAlignment]
+    /// Every row has exactly `header.count` cells.
+    public let rows: [[Inline]]
+}
+
+public struct Definition: Sendable, Equatable {
+    public let term: Inline
+    public let descriptions: [Node]
+}
+
+public typealias Inline = [Span]
+
+public indirect enum Span: Sendable, Equatable {
+    case text(String)
+    case code(String)
+    case emphasis(Inline)
+    case strong(Inline)
+    case strikethrough(Inline)
+    case underline(Inline)
+    /// `destination` is the link as written; `LinkPolicy` decides what a click does.
+    case link(Inline, destination: String?)
+    /// Images are never loaded (no network, no image decoders); the view
+    /// shows the alt text and the source.
+    case image(alt: String, source: String?)
+    case lineBreak
+}
+
+// MARK: - Conversion
+
+private func convert(_ blocks: Blocks, depth: Int) -> [Node] {
+    blocks.compactMap { convert($0, depth: depth) }
+}
+
+private func convert(_ block: Block, depth: Int) -> Node? {
+    if depth >= MarkdownDocument.maxBlockDepth {
+        let text = flatText(block)
+        return text.isEmpty ? nil : .paragraph([.text(text)])
+    }
+    switch block {
+    case .document(let blocks), .blockquote(let blocks):
+        return .quote(convert(blocks, depth: depth + 1))
+    case .list(_, let tight, let items):
+        let converted = items.compactMap { item -> ListItem? in
+            guard case .listItem(let type, _, let blocks) = item else { return nil }
+            var checked: Bool?
+            var marker = type
+            if case .task(let inner, let isChecked) = type {
+                checked = isChecked
+                marker = inner
+            }
+            let text: String
+            switch marker {
+            case .ordered(let n, let delimiter): text = "\(n)\(delimiter)"
+            default: text = "•"
+            }
+            return ListItem(marker: text, checked: checked, blocks: convert(blocks, depth: depth + 1))
+        }
+        return .list(tight: tight, items: converted)
+    case .listItem(_, _, let blocks):
+        // Only reachable for a malformed tree; keep the content.
+        return .quote(convert(blocks, depth: depth + 1))
+    case .paragraph(let text):
+        return .paragraph(convert(text, depth: 0))
+    case .heading(let level, let text):
+        return .heading(level: min(max(level, 1), 6), convert(text, depth: 0))
+    case .indentedCode(let lines):
+        return .code(language: nil, text: joined(lines))
+    case .fencedCode(let info, let lines):
+        let language = info?.split(separator: " ").first.map(String.init)
+        return .code(language: language, text: joined(lines))
+    case .htmlBlock(let lines):
+        return .html(joined(lines))
+    case .referenceDef, .custom:
+        return nil
+    case .thematicBreak:
+        return .rule
+    case .table(let header, let alignments, let rows):
+        let columns = header.count
+        let align = (0 ..< columns).map { c -> ColumnAlignment in
+            guard c < alignments.count else { return .leading }
+            switch alignments[c] {
+            case .center: return .center
+            case .right: return .trailing
+            default: return .leading
+            }
+        }
+        let body = rows.map { row in
+            (0 ..< columns).map { c in c < row.count ? convert(row[c], depth: 0) : [] }
+        }
+        return .table(Table(header: header.map { convert($0, depth: 0) }, alignments: align, rows: body))
+    case .definitionList(let definitions):
+        return .definitions(
+            definitions.map {
+                Definition(term: convert($0.item, depth: 0), descriptions: convert($0.descriptions, depth: depth + 1))
+            })
+    }
+}
+
+private func convert(_ text: Text, depth: Int) -> Inline {
+    var spans: Inline = []
+    for fragment in text {
+        if depth >= MarkdownDocument.maxInlineDepth {
+            append(.text(flatText(fragment)), to: &spans)
+            continue
+        }
+        switch fragment {
+        case .text(let s): append(.text(String(s)), to: &spans)
+        case .code(let s): spans.append(.code(String(s)))
+        case .emph(let t): spans.append(.emphasis(convert(t, depth: depth + 1)))
+        case .strong(let t): spans.append(.strong(convert(t, depth: depth + 1)))
+        case .strikethrough(let t): spans.append(.strikethrough(convert(t, depth: depth + 1)))
+        case .underline(let t): spans.append(.underline(convert(t, depth: depth + 1)))
+        case .link(let t, let destination, _):
+            spans.append(.link(convert(t, depth: depth + 1), destination: destination))
+        case .autolink(let type, let s):
+            let destination = type == .email ? "mailto:\(s)" : String(s)
+            spans.append(.link([.text(String(s))], destination: destination))
+        case .image(let t, let source, _):
+            spans.append(.image(alt: flatText(t), source: source))
+        // MarkdownKit stores inline HTML without its angle brackets.
+        case .html(let s): append(.text("<\(s)>"), to: &spans)
+        case .delimiter(let ch, let n, _): append(.text(String(repeating: ch, count: n)), to: &spans)
+        case .softLineBreak: append(.text(" "), to: &spans)
+        case .hardLineBreak: spans.append(.lineBreak)
+        case .custom(let c): append(.text(c.rawDescription), to: &spans)
+        }
+    }
+    return spans
+}
+
+/// Merges adjacent text so the views get fewer, longer runs.
+private func append(_ span: Span, to spans: inout Inline) {
+    if case .text(let new) = span, case .text(let old)? = spans.last {
+        spans[spans.count - 1] = .text(old + new)
+    } else {
+        spans.append(span)
+    }
+}
+
+private func joined(_ lines: Lines) -> String {
+    var s = lines.joined()
+    while s.hasSuffix("\n") { s.removeLast() }
+    return s
+}
+
+// MARK: - Iterative plain text
+
+private enum Pending {
+    case block(Block)
+    case fragment(TextFragment)
+    case literal(String)
+}
+
+private func flatText(_ block: Block) -> String { flatText([.block(block)]) }
+private func flatText(_ fragment: TextFragment) -> String { flatText([.fragment(fragment)]) }
+private func flatText(_ text: Text) -> String { flatText(text.reversed().map { .fragment($0) }) }
+
+/// Plain text of an arbitrarily deep subtree with an explicit stack, so depth
+/// costs heap, not call stack. `stack` is popped from the end.
+private func flatText(_ start: [Pending]) -> String {
+    var stack = start
+    var out = ""
+    func push(_ blocks: Blocks, separator: String = "\n") {
+        for b in blocks.reversed() {
+            stack.append(.literal(separator))
+            stack.append(.block(b))
+        }
+    }
+    func push(_ text: Text) {
+        for f in text.reversed() { stack.append(.fragment(f)) }
+    }
+    while let item = stack.popLast() {
+        switch item {
+        case .literal(let s):
+            if !(s == "\n" && (out.isEmpty || out.hasSuffix("\n"))) { out += s }
+        case .block(let block):
+            switch block {
+            case .document(let bs), .blockquote(let bs), .list(_, _, let bs), .listItem(_, _, let bs):
+                push(bs)
+            case .paragraph(let t), .heading(_, let t):
+                push(t)
+            case .indentedCode(let l), .fencedCode(_, let l), .htmlBlock(let l):
+                out += joined(l)
+            case .table(let header, _, let rows):
+                for row in ([header] + Array(rows)).reversed() {
+                    stack.append(.literal("\n"))
+                    for cell in row.reversed() {
+                        stack.append(.literal(" "))
+                        push(cell)
+                    }
+                }
+            case .definitionList(let defs):
+                for d in defs.reversed() {
+                    push(d.descriptions)
+                    stack.append(.literal("\n"))
+                    push(d.item)
+                }
+            case .referenceDef, .thematicBreak, .custom:
+                break
+            }
+        case .fragment(let fragment):
+            switch fragment {
+            case .text(let s), .code(let s), .autolink(_, let s): out += s
+            case .html(let s): out += "<\(s)>"
+            case .emph(let t), .strong(let t), .strikethrough(let t), .underline(let t), .link(let t, _, _), .image(let t, _, _):
+                push(t)
+            case .delimiter(let ch, let n, _): out += String(repeating: ch, count: n)
+            case .softLineBreak, .hardLineBreak: out += " "
+            case .custom(let c): out += c.rawDescription
+            }
+        }
+    }
+    return out
+}

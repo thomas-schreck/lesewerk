@@ -1,0 +1,126 @@
+--- a/Block.swift
++++ b/Block.swift
+@@ -287,11 +287,7 @@
+           Definition(item: definition.item.normalized,
+                      descriptions: Block.normalized(definition.descriptions))
+         }))
+-      case .custom(let customBlock):
+-        if let math = customBlock as? MathBlock {
+-          return .custom(MathBlock(tex: math.tex.replacingOccurrences(of: "\r\n", with: "\n")
+-                                                 .replacingOccurrences(of: "\r", with: "\n")))
+-        }
++      case .custom:
+         return self
+     }
+   }
+--- a/CustomBlock.swift
++++ b/CustomBlock.swift
+@@ -38,42 +38,11 @@
+   /// parsed by `parser`. A block which contains text calls `parser.transform(_:)` for it.
+   func parse(via parser: InlineParser) -> Block
+   
+-  /// Returns the HTML for this block. `htmlGen` generates the HTML for the content of the block,
+-  /// and `tight` is true if the block is part of a tight list.
+-  func generateHtml(via htmlGen: HtmlGenerator, tight: Bool) -> String
+-  
+-  #if os(macOS) || os(iOS) || os(watchOS) || os(tvOS)
+-  /// Returns the HTML for this block when an `AttributedStringGenerator` generates it. `htmlGen`
+-  /// is the HTML generator of `attGen`, whose settings, such as fonts and colors, the HTML can
+-  /// use. `tight` is true if the block is part of a tight list.
+-  func generateHtml(via htmlGen: HtmlGenerator,
+-                    and attGen: AttributedStringGenerator?,
+-                    tight: Bool) -> String
+-  #endif
+-  
+-  /// Returns the lines of the Markdown source of this block, without line terminators, or `nil`
+-  /// if the block cannot be written as Markdown. A ``SourceGenerator`` calls this method. The
+-  /// lines are relative to the container of the block: the generator adds the markers and the
+-  /// indentation of block quotes and list items. `parent` tells which blocks enclose this block.
+-  ///
+-  /// The source has to parse, with the parser of `generator`, into a block that is equal to this
+-  /// one (see `equals(to:)`). A block with text asks the generator to write it with
+-  /// ``SourceGenerator/generate(lines:in:)``, and a block with blocks with
+-  /// ``SourceGenerator/generate(blocks:parent:)``, passing `.block(.custom(self), parent)` as
+-  /// parent. The method has a default implementation, which returns `nil`: the generator then
+-  /// writes a fenced code block with the description of the block.
+-  func generateSource(via generator: SourceGenerator, parent: SourceGenerator.Parent) -> [String]?
+ }
+ 
+ extension CustomBlock {
+   /// By default, the custom block does not have any raw string content.
+   public var string: String {
+     return ""
+-  }
+-
+-  /// By default, the custom block has no Markdown source.
+-  public func generateSource(via generator: SourceGenerator,
+-                             parent: SourceGenerator.Parent) -> [String]? {
+-    return nil
+   }
+ }
+--- a/CustomTextFragment.swift
++++ b/CustomTextFragment.swift
+@@ -19,7 +19,6 @@
+ //
+ 
+ import Foundation
+-import CommandLineKit
+ 
+ ///
+ /// Protocol `CustomTextFragment` defines the interface for custom Markdown text fragments
+@@ -38,55 +37,8 @@
+   /// it is recognized.
+   func transform(via transformer: InlineTransformer) -> TextFragment
+   
+-  /// Returns the HTML for this fragment. `htmlGen` generates the HTML for the text within it.
+-  func generateHtml(via htmlGen: HtmlGenerator) -> String
+-  
+-  #if os(macOS) || os(iOS) || os(watchOS) || os(tvOS)
+-  /// Returns the HTML for this fragment when an `AttributedStringGenerator` generates it. `htmlGen`
+-  /// is the HTML generator of `attrGen`, whose settings, such as fonts and colors, the HTML can
+-  /// use.
+-  func generateHtml(via htmlGen: HtmlGenerator, and attrGen: AttributedStringGenerator?) -> String
+-  #endif
+-  
+   /// The text of the fragment without any markup.
+   var rawDescription: String { get }
+   
+-  /// Generates the plain text for this fragment in the text of a `StringGenerator`. This
+-  /// method has a default implementation, which returns `rawDescription` (without control
+-  /// characters), so it has to be implemented only to render markup in plain text.
+-  func generateText(via generator: StringGenerator) -> String
+-  
+-  /// Generates the styled text for this fragment in the text of a `TerminalGenerator`. This
+-  /// method has a default implementation, which returns `rawDescription` (without control
+-  /// characters), so it has to be implemented only to style the text on terminals.
+-  func generateText(via generator: TerminalGenerator) -> AnsiText.Normalized
+-
+-  /// Returns the Markdown source of this fragment in the given context, or `nil` if the
+-  /// fragment cannot be written as Markdown there. A ``SourceGenerator`` calls this method. The
+-  /// source may contain `\n` for line breaks unless `context` has the flag `singleLine`.
+-  ///
+-  /// The source has to parse, with the parser of `generator`, into a fragment that is equal to
+-  /// this one (see `equals(to:)`). A fragment with text asks the generator to write it with
+-  /// ``SourceGenerator/generate(text:in:)``, passing `context` (or `context.inserting(_:)`
+-  /// if the fragment adds brackets); it does not escape anything itself. If the syntax of the
+-  /// fragment uses a character that plain text has to escape, the generator is created with this
+-  /// character as one of its `specialCharacters`. This method has a default implementation, which
+-  /// returns `nil`: the generator then writes `rawDescription` as plain text.
+-  func generateSource(via generator: SourceGenerator,
+-                      in context: SourceGenerator.InlineContext) -> String?
+ }
+ 
+-extension CustomTextFragment {
+-  public func generateSource(via generator: SourceGenerator,
+-                             in context: SourceGenerator.InlineContext) -> String? {
+-    return nil
+-  }
+-
+-  public func generateText(via generator: StringGenerator) -> String {
+-    return self.rawDescription.sanitizingControlCharacters()
+-  }
+-  
+-  public func generateText(via generator: TerminalGenerator) -> AnsiText.Normalized {
+-    return AnsiText.Normalized(self.rawDescription.sanitizingControlCharacters())
+-  }
+-}

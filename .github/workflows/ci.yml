@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Toolchain
+        run: |
+          sw_vers
+          xcode-select -p
+          swift --version
+
+      # Sources/MarkdownKit must be exactly the pinned upstream plus our patch.
+      - name: Vendored parser
+        run: make vendor-check
+
+      - name: Build
+        run: swift build
+
+      - name: Test
+        run: swift test
+
+      # Version of local builds from git tags (scripts/version.sh).
+      - name: Version script
+        run: scripts/version-test.sh
+
+      # The bundle as released: Hardened Runtime, App Sandbox entitlements.
+      - name: App bundle
+        run: |
+          make app VERSION=0.0.0-ci
+          codesign --verify --strict dist/lesewerk.app
+          codesign -d --entitlements - dist/lesewerk.app | grep -q com.apple.security.app-sandbox
+
+      # The release SBOM generator, checked on every change.
+      - name: SBOM
+        run: make sbom VERSION=0.0.0-ci

@@ -1,0 +1,26 @@
+import Foundation
+
+/// User-facing texts are English literals; this table holds the German
+/// translations. `LocalizationTests` checks that every L(...) call in the
+/// sources has one and that none is unused.
+public func L(_ key: String, _ args: CVarArg...) -> String {
+    let format = isGerman ? (german[key] ?? key) : key
+    return args.isEmpty ? format : String(format: format, arguments: args)
+}
+
+public let germanTranslations: [String: String] = german
+
+private let isGerman: Bool = {
+    let override = ProcessInfo.processInfo.environment["LESEWERK_LANG"]
+    return (override ?? Locale.preferredLanguages.first ?? "en").hasPrefix("de")
+}()
+
+private let german: [String: String] = [
+    "Search": "Suchen",
+    "No matches": "Keine Treffer",
+    "%ld of %ld": "%ld von %ld",
+    "Loading…": "Wird geladen …",
+    "The file is too large to show (%@, at most %@).": "Die Datei ist zu groß für die Anzeige (%@, höchstens %@).",
+    "Image not loaded: %@": "Bild nicht geladen: %@",
+    "Link blocked: %@": "Link blockiert: %@",
+]

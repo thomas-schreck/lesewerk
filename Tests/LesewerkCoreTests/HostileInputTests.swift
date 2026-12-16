@@ -1,0 +1,99 @@
+import Foundation
+import LesewerkCore
+import Testing
+
+/// Inputs built to break a Markdown viewer: extreme nesting (stack overflow
+/// in recursive code), pathological delimiter runs (quadratic time) and
+/// combinations. Each must parse, stay within the depth limits and keep its
+/// text.
+@Suite struct HostileInputTests {
+    /// Speed assertions are skipped under sanitizers, which slow code down
+    /// several times.
+    static let checkTime = ProcessInfo.processInfo.environment["LESEWERK_SANITIZER"] == nil
+
+    @Test(arguments: [1_000, 100_000])
+    func deeplyNestedQuotes(depth: Int) {
+        let doc = timed { MarkdownDocument.parse(String(repeating: ">", count: depth) + " deep\n") }
+        #expect(maxDepth(doc.blocks) <= MarkdownDocument.maxBlockDepth + 1)
+        #expect(doc.blocks.map(\.plainText).joined().contains("deep"))
+    }
+
+    @Test func deeplyNestedLists() {
+        let source = (0 ..< 2_000).map { String(repeating: "  ", count: $0) + "- item\($0)" }.joined(separator: "\n")
+        let doc = timed(limit: 20) { MarkdownDocument.parse(source) }
+        #expect(maxDepth(doc.blocks) <= MarkdownDocument.maxBlockDepth + 1)
+        #expect(doc.blocks.map(\.plainText).joined().contains("item1999"))
+    }
+
+    @Test func deeplyNestedEmphasis() {
+        let n = 20_000
+        let source = String(repeating: "*_", count: n) + "x" + String(repeating: "_*", count: n)
+        let doc = timed { MarkdownDocument.parse(source) }
+        #expect(maxInlineDepth(doc.blocks) <= MarkdownDocument.maxInlineDepth + 1)
+        #expect(doc.blocks[0].plainText.contains("x"))
+    }
+
+    @Test func deeplyNestedLinks() {
+        let n = 20_000
+        let source = String(repeating: "[", count: n) + "x" + String(repeating: "](u)", count: n)
+        let doc = timed { MarkdownDocument.parse(source) }
+        #expect(maxInlineDepth(doc.blocks) <= MarkdownDocument.maxInlineDepth + 1)
+    }
+
+    @Test func manyUnmatchedDelimiters() {
+        timed { _ = MarkdownDocument.parse(String(repeating: "*a_b`c[d~", count: 50_000)) }
+    }
+
+    @Test func quotesInsideListsInsideQuotes() {
+        let source = (0 ..< 500).map { String(repeating: "> - ", count: $0 % 60) + "x" }.joined(separator: "\n")
+        let doc = timed { MarkdownDocument.parse(source) }
+        #expect(maxDepth(doc.blocks) <= MarkdownDocument.maxBlockDepth + 1)
+    }
+
+    @Test func hugeTable() {
+        let header = "|" + String(repeating: " a |", count: 1_000) + "\n|" + String(repeating: "---|", count: 1_000) + "\n"
+        let doc = timed { MarkdownDocument.parse(header + String(repeating: "| x |\n", count: 1_000)) }
+        guard case .table(let t) = doc.blocks[0] else { Issue.record("no table"); return }
+        #expect(t.rows.allSatisfy { $0.count == 1_000 })
+    }
+
+    @discardableResult
+    private func timed<T>(limit: Double = 10, _ body: () -> T) -> T {
+        let start = Date()
+        let result = body()
+        if Self.checkTime { #expect(Date().timeIntervalSince(start) < limit) }
+        return result
+    }
+}
+
+func maxDepth(_ nodes: [Node]) -> Int {
+    nodes.map { node -> Int in
+        switch node {
+        case .quote(let n): 1 + maxDepth(n)
+        case .list(_, let items): 1 + (items.map { maxDepth($0.blocks) }.max() ?? 0)
+        case .definitions(let defs): 1 + (defs.map { maxDepth($0.descriptions) }.max() ?? 0)
+        default: 1
+        }
+    }.max() ?? 0
+}
+
+func maxInlineDepth(_ nodes: [Node]) -> Int {
+    func depth(_ inline: Inline) -> Int {
+        inline.map { span -> Int in
+            switch span {
+            case .emphasis(let i), .strong(let i), .strikethrough(let i), .underline(let i), .link(let i, _): 1 + depth(i)
+            default: 1
+            }
+        }.max() ?? 0
+    }
+    return nodes.map { node -> Int in
+        switch node {
+        case .heading(_, let i), .paragraph(let i): depth(i)
+        case .quote(let n): maxInlineDepth(n)
+        case .list(_, let items): items.map { maxInlineDepth($0.blocks) }.max() ?? 0
+        case .table(let t): ([t.header] + t.rows).flatMap { $0 }.map(depth).max() ?? 0
+        case .definitions(let defs): defs.map { max(depth($0.term), maxInlineDepth($0.descriptions)) }.max() ?? 0
+        default: 0
+        }
+    }.max() ?? 0
+}
