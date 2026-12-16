@@ -32,6 +32,10 @@ final class ViewerModel: ObservableObject {
     var visibleBlocks: [Int] = []
     /// How far the widest wide block seen so far can scroll sideways.
     var widestOverflow: CGFloat = 0
+    /// The folder to allow so the document's images can be read; nil if
+    /// there is nothing to ask.
+    @Published var imageFolder: URL?
+    @Published var imageEpoch = 0
 
     let fileURL: URL?
     var keys = KeyInterpreter()
@@ -63,6 +67,7 @@ final class ViewerModel: ObservableObject {
         case .success(let document):
             anchors = headingAnchors(in: document)
             content = .document(document)
+            imageFolder = folderToAsk(for: document)
         case .failure(.tooLarge(let bytes)):
             let size: (Int) -> String = { ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file) }
             content = .failed(L("The file is too large to show (%@, at most %@).", size(bytes), size(MarkdownDocument.maxBytes)))
@@ -83,6 +88,34 @@ final class ViewerModel: ObservableObject {
                 currentMatch = min(currentMatch, max(matches.count - 1, 0))
             }
             position.scrollTo(y: keep)
+        }
+    }
+
+    /// The common folder of the document and its local images, if one of
+    /// the images cannot be read yet.
+    private func folderToAsk(for document: MarkdownDocument) -> URL? {
+        guard let fileURL else { return nil }
+        let images = ImagePolicy.localImages(in: document, base: fileURL)
+        let unreadable = images.filter { url in
+            FolderAccess.shared.open(for: url)
+            return !FileManager.default.isReadableFile(atPath: url.path)
+        }
+        guard !unreadable.isEmpty else { return nil }
+        var common = fileURL.deletingLastPathComponent().standardizedFileURL.pathComponents
+        for url in unreadable {
+            let parts = url.deletingLastPathComponent().pathComponents
+            common = Array(zip(common, parts).prefix { $0 == $1 }.map(\.0))
+        }
+        return URL(fileURLWithPath: NSString.path(withComponents: common.isEmpty ? ["/"] : common), isDirectory: true)
+    }
+
+    func allowImageFolder() {
+        guard let folder = imageFolder else { return }
+        Task {
+            guard await FolderAccess.shared.ask(suggesting: folder) else { return }
+            await ImageLoader.shared.forget()
+            imageFolder = nil
+            imageEpoch += 1
         }
     }
 

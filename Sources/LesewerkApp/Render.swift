@@ -19,7 +19,15 @@ struct NodeView: View {
                 if level <= 2 { Divider() }
             }
         case .paragraph(let inline):
-            ctx.text(inline, size: ctx.size(15)).font(.system(size: ctx.size(15))).lineSpacing(3 * ctx.scale)
+            if let images = inline.onlyImages {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(images.indices, id: \.self) { i in
+                        ImageBlockView(alt: images[i].alt, source: images[i].source, ctx: ctx)
+                    }
+                }
+            } else {
+                ctx.text(inline, size: ctx.size(15)).font(.system(size: ctx.size(15))).lineSpacing(3 * ctx.scale)
+            }
         case .quote(let nodes):
             HStack(alignment: .top, spacing: 12) {
                 RoundedRectangle(cornerRadius: 1.5).fill(Color.secondary.opacity(0.4)).frame(width: 3)
@@ -199,6 +207,10 @@ struct TableView: View {
 /// Inline spans to AttributedString, plus highlighting of the search term.
 struct RenderContext {
     let query: String
+    /// The document's URL, for relative image paths.
+    var base: URL?
+    /// Changes when the user allows a folder, so images load again.
+    var imageEpoch = 0
     /// Text size factor (⌘+ / ⌘-), see TextScale.
     var scale: CGFloat = 1
 
