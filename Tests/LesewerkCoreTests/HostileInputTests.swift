@@ -47,7 +47,9 @@ import Testing
     @Test(arguments: ["[a](", "[a](x (", "[a](<", "![a](", "[a](x \"", "$$a$$ ", "$a$ "])
     func parserStaysLinear(unit: String) {
         let source = String(repeating: unit, count: (256 << 10) / unit.utf8.count)
-        timed(limit: 5) { _ = MathMarkdownParser.standard.parse(source) }
+        // Linear: under 2 s locally, up to 7 s on a busy CI runner (debug).
+        // Quadratic, `[a](` took 99 s on a smaller input in release.
+        timed(limit: 30) { _ = MathMarkdownParser.standard.parse(source) }
     }
 
     @Test func manyUnmatchedDelimiters() {
