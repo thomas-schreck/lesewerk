@@ -44,6 +44,8 @@ struct NodeView: View {
             .background(Color.secondary.opacity(0.1), in: RoundedRectangle(cornerRadius: 6))
         case .math(let tex):
             MathBlockView(tex: tex, ctx: ctx)
+        case .diagram(let source):
+            DiagramView(source: source, ctx: ctx)
         case .rule:
             Divider().padding(.vertical, 6)
         case .table(let table):

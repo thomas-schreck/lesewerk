@@ -18,6 +18,11 @@ public struct MarkdownDocument: Sendable, Equatable {
     /// Longer formulas are shown as TeX source instead of typeset: the
     /// typesetter's time grows with the formula, and real formulas are short.
     public static let maxFormulaLength = 1000
+    /// Larger Mermaid diagrams are shown as source: the layout time grows
+    /// steeply with the number of edges (300 dense edges take about 1 s,
+    /// 1600 more than 2 minutes).
+    public static let maxDiagramLines = 300
+    public static let maxDiagramLength = 20_000
 
     public enum LoadError: Error, Equatable {
         case tooLarge(bytes: Int)
@@ -75,6 +80,8 @@ public indirect enum Node: Sendable, Equatable {
     case footnotes([Footnote])
     /// A display formula in TeX ("$$" lines or a "math" code block).
     case math(String)
+    /// A Mermaid diagram (a "mermaid" code block within the size limits).
+    case diagram(String)
 }
 
 public enum AlertKind: String, Sendable, Equatable, CaseIterable {
@@ -179,7 +186,13 @@ private func convert(_ block: Block, depth: Int) -> Node? {
         return .code(language: nil, text: joined(lines))
     case .fencedCode(let info, let lines):
         let language = info?.split(separator: " ").first.map(String.init)
-        return .code(language: language, text: joined(lines))
+        let text = joined(lines)
+        if language?.lowercased() == "mermaid", lines.count <= MarkdownDocument.maxDiagramLines,
+            text.count <= MarkdownDocument.maxDiagramLength
+        {
+            return .diagram(text)
+        }
+        return .code(language: language, text: text)
     case .htmlBlock(let lines):
         return .html(joined(lines))
     case .custom(let custom):

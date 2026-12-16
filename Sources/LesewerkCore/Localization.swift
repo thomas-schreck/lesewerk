@@ -32,4 +32,7 @@ private let german: [String: String] = [
     "Bigger": "Größer",
     "Smaller": "Kleiner",
     "Actual Size": "Originalgröße",
+    "The diagram is empty.": "Das Diagramm ist leer.",
+    "The diagram could not be drawn: %@": "Das Diagramm konnte nicht gezeichnet werden: %@",
+    "The diagram is too large to draw.": "Das Diagramm ist zu groß zum Zeichnen.",
 ]

@@ -18,6 +18,8 @@ no themes.
   alerts (`> [!NOTE]`) and bare URLs; YAML front matter is hidden
 - Reloads when the file is saved, keeping the scroll position
 - Typesets math: `$…$` in the line, `$$…$$` and ` ```math ` blocks
+- Draws Mermaid diagrams (flowchart, sequence, state, class, ER, XY chart);
+  natively, without a web view
 - Follows the system appearance (light/dark), no settings
 - Vim keys (below); text can be selected and copied
 - Search with highlighting, `n`/`N` to step through the matches

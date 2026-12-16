@@ -28,7 +28,10 @@ Only the latest release and `main` receive security fixes.
   the parser is the pure Swift parser of
   [swift-markdownkit](https://github.com/objecthub/swift-markdownkit), the
   views are SwiftUI, formulas are typeset by the pure Swift
-  [SwiftMath](https://github.com/mgriebling/SwiftMath). There is no C
+  [SwiftMath](https://github.com/mgriebling/SwiftMath), diagrams are drawn
+  by the pure Swift
+  [beautiful-mermaid-swift](https://github.com/lukilabs/beautiful-mermaid-swift)
+  with [elk-swift](https://github.com/lukilabs/elk-swift) for the layout. There is no C
   Markdown library (cmark, md4c), no WebKit and no JavaScript in the app.
 - **Only the parser is vendored.** Upstream also ships a SwiftUI view,
   highlight.js, Mermaid, KaTeX and WebKit glue. `Sources/MarkdownKit` takes
@@ -52,6 +55,14 @@ Only the latest release and `main` receive security fixes.
   roots) takes about 0.07 s; deep nesting of braces, fractions, roots,
   `\left`/`\right` and exponents does not crash it. SwiftMath is pinned
   in `Package.resolved`; Dependabot proposes updates as pull requests.
+- **Diagrams.** `mermaid` code blocks of at most 300 lines and 20,000
+  characters are drawn; larger ones, unsupported diagram types and
+  diagrams over 8000 points are shown as source. The layout time grows
+  steeply with the number of edges (a dense diagram at the limit takes
+  about 1 s, one with 1600 edges more than 2 minutes), so diagrams are drawn
+  off the main thread, one at a time; the window never waits for them.
+  Deep subgraph nesting, cycles, very long labels and garbage input were
+  tried without a crash. Both packages are pinned in `Package.resolved`.
 - **No images, no network.** Images are never loaded: remote images would
   tell a server that the document was opened (tracking pixels), and local
   ones would run untrusted bytes through the system image decoders. The

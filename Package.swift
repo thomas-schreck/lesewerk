@@ -24,7 +24,10 @@ let package = Package(
     dependencies: [
         // Typesets TeX formulas natively (no WebView, no JavaScript). Pinned:
         // Dependabot proposes updates.
-        .package(url: "https://github.com/mgriebling/SwiftMath", exact: "1.8.0")
+        .package(url: "https://github.com/mgriebling/SwiftMath", exact: "1.8.0"),
+        // Draws Mermaid diagrams natively (no WebView, no JavaScript); its
+        // layout comes from elk-swift, pinned through Package.resolved.
+        .package(url: "https://github.com/lukilabs/beautiful-mermaid-swift", exact: "1.0.4"),
     ],
     targets: [
         // The parser of objecthub/swift-markdownkit, vendored without its
@@ -39,7 +42,11 @@ let package = Package(
         // lesewerk.app (no Xcode project).
         .executableTarget(
             name: "LesewerkApp",
-            dependencies: ["LesewerkCore", .product(name: "SwiftMath", package: "SwiftMath")]
+            dependencies: [
+                "LesewerkCore",
+                .product(name: "SwiftMath", package: "SwiftMath"),
+                .product(name: "BeautifulMermaid", package: "beautiful-mermaid-swift"),
+            ]
         ),
         .testTarget(
             name: "LesewerkCoreTests",
