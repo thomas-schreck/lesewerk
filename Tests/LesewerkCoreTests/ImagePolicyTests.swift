@@ -51,3 +51,37 @@ import Testing
             ])
     }
 }
+
+/// The document chooses the image paths, so it must not choose which folder
+/// the user is asked to allow (security review, issue #27).
+@Suite struct FolderOfferTests {
+    let home = URL(fileURLWithPath: "/Users/u")
+    let doc = URL(fileURLWithPath: "/Users/u/notes/guide/doc.md")
+
+    func offer(_ paths: [String], doc: URL? = nil) -> String? {
+        ImagePolicy.folderToOffer(document: doc ?? self.doc, unreadable: paths.map { URL(fileURLWithPath: $0) }, home: home)?.path
+    }
+
+    @Test func commonFolderOfDocumentAndImages() {
+        #expect(offer(["/Users/u/notes/guide/img/a.png"]) == "/Users/u/notes/guide")
+        #expect(offer(["/Users/u/notes/assets/a.png"]) == "/Users/u/notes")
+    }
+
+    @Test func neverTheHomeFolderOrAbove() {
+        #expect(offer(["/Users/u/.private/a.png"]) == nil)
+        #expect(offer(["/Users/u/Documents/a.png"]) == nil)
+        #expect(offer(["/etc/a.png"]) == nil)
+        #expect(offer(["/Users/u/.private/a.png", "/Users/u/notes/guide/img/b.png"]) == "/Users/u/notes/guide")
+    }
+
+    @Test func hiddenFoldersAndLibraryOnlyForTheirOwnDocuments() {
+        #expect(offer(["/Users/u/.config/x/a.png"], doc: URL(fileURLWithPath: "/Users/u/.config/doc.md")) == "/Users/u/.config")
+        #expect(offer(["/Users/u/.config/x/a.png"], doc: URL(fileURLWithPath: "/Users/u/.config/y/doc.md")) == nil)
+        #expect(offer(["/Users/u/Library/Mail/a.png"], doc: URL(fileURLWithPath: "/Users/u/Library/x/doc.md")) == nil)
+    }
+
+    @Test func neverRightBelowTheRoot() {
+        #expect(offer(["/tmp/b/a.png"], doc: URL(fileURLWithPath: "/tmp/a/doc.md")) == nil)
+        #expect(offer(["/Volumes/D/x/a.png"], doc: URL(fileURLWithPath: "/Volumes/D/doc.md")) == "/Volumes/D")
+    }
+}

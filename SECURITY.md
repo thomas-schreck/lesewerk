@@ -72,7 +72,12 @@ Only the latest release and `main` receive security fixes.
   are never loaded: they would tell a server that the document was opened
   (tracking pixels). Local images need read access the sandbox does not
   give: the user allows a folder once in an open panel, and lesewerk keeps
-  a read-only security-scoped bookmark for it. Before ImageIO sees a file,
+  a read-only security-scoped bookmark for it. The document chooses the
+  image paths, so it does not choose the folder: lesewerk never offers the
+  home folder or one above it, a folder right below the root, or a hidden
+  folder or ~/Library (unless the document is in it); images there stay
+  unloaded, and the offer shows the full path. "Remove Image Folder
+  Access" in the app menu takes every grant back. Before ImageIO sees a file,
   lesewerk checks that it is a regular file of at most 20 MiB, that
   its first bytes are PNG, JPEG or GIF (not the file name; TIFF, HEIC, SVG,
   PDF, WebP and the other formats the system decodes are refused), that

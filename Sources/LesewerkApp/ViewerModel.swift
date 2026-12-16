@@ -91,8 +91,8 @@ final class ViewerModel: ObservableObject {
         }
     }
 
-    /// The common folder of the document and its local images, if one of
-    /// the images cannot be read yet.
+    /// The folder to offer when some local images cannot be read yet; see
+    /// ImagePolicy.folderToOffer for which folders are never offered.
     private func folderToAsk(for document: MarkdownDocument) -> URL? {
         guard let fileURL else { return nil }
         let images = ImagePolicy.localImages(in: document, base: fileURL)
@@ -100,13 +100,7 @@ final class ViewerModel: ObservableObject {
             FolderAccess.shared.open(for: url)
             return !FileManager.default.isReadableFile(atPath: url.path)
         }
-        guard !unreadable.isEmpty else { return nil }
-        var common = fileURL.deletingLastPathComponent().standardizedFileURL.pathComponents
-        for url in unreadable {
-            let parts = url.deletingLastPathComponent().pathComponents
-            common = Array(zip(common, parts).prefix { $0 == $1 }.map(\.0))
-        }
-        return URL(fileURLWithPath: NSString.path(withComponents: common.isEmpty ? ["/"] : common), isDirectory: true)
+        return ImagePolicy.folderToOffer(document: fileURL, unreadable: unreadable, home: FolderAccess.home)
     }
 
     func allowImageFolder() {

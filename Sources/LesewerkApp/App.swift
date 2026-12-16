@@ -38,6 +38,7 @@ struct LesewerkApp: App {
         .commands {
             UpdateCommands()
             TextSizeCommands()
+            ImageFolderCommands()
         }
     }
 }
