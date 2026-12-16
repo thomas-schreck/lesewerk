@@ -247,10 +247,11 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-SwiftMath ships math fonts in `SwiftMath_SwiftMath.bundle`, which lesewerk
-includes unchanged; each font is under its own license, whose text is in that
-bundle (`OFL.txt`: SIL Open Font License 1.1; `GUST-FONT-LICENSE.txt`: GUST
-Font License, for Latin Modern Math, the font lesewerk uses; `LICENSE`).
+SwiftMath ships 13 math fonts in `SwiftMath_SwiftMath.bundle`. lesewerk
+includes only the one it uses, Latin Modern Math (`latinmodern-math.otf` and
+its `.plist`), unchanged. The font is under the GUST Font License
+(`GUST-FONT-LICENSE.txt` in that bundle); the `.plist` comes from iosMath,
+MIT License, Copyright (c) 2013 MathChat (`LICENSE` in that bundle).
 
 ## beautiful-mermaid-swift 1.0.4
 

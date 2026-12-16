@@ -52,6 +52,12 @@ app: build
 	# Resource bundles of packages (SwiftMath's fonts). Their accessor looks in
 	# Contents/Resources and stops the app if the bundle is missing.
 	cp -R .build/release/*.bundle $(APP)/Contents/Resources/
+	# SwiftMath loads its fonts one at a time, by name, and lesewerk uses only
+	# the default, Latin Modern Math: the other 12 fonts (about 6 MB) go.
+	# Where mathFonts.bundle sits inside differs between toolchains, so search;
+	# exactly one must be found.
+	fonts=$$(find $(APP)/Contents/Resources -type d -name mathFonts.bundle) && test -d "$$fonts" && \
+	find "$$fonts" -type f ! -name 'latinmodern-math.*' ! -name 'GUST-FONT-LICENSE.txt' ! -name LICENSE -delete
 	cp THIRD_PARTY_NOTICES.md LICENSE $(APP)/Contents/Resources/
 	cp Resources/AppIcon.icns $(APP)/Contents/Resources/AppIcon.icns
 	# Image decoder service: its own sandbox without file or network access,
