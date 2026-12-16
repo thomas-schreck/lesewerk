@@ -7,6 +7,15 @@ public enum ViewerCommand: Equatable, Sendable {
     case top
     case bottom
     case startSearch
+    /// "?": search towards the top; "n" then also goes up.
+    case startBackwardSearch
+    /// "]]" and "[[": next and previous heading.
+    case nextHeading(Int)
+    case previousHeading(Int)
+    /// "h" and "l": sideways in wide code blocks and tables. Positive is right.
+    case scrollColumns(Int)
+    /// "t": the list of headings.
+    case outline
     case nextMatch(Int)
     case previousMatch(Int)
     case clearSearch
@@ -14,10 +23,10 @@ public enum ViewerCommand: Equatable, Sendable {
 }
 
 /// Vim-style keys for reading. Holds the state of multi-key commands: a
-/// count prefix ("5j") and the first "g" of "gg".
+/// count prefix ("5j") and the first key of "gg", "]]" and "[[".
 public struct KeyInterpreter: Sendable {
     private var count = 0
-    private var pendingG = false
+    private var pending: Character?
 
     public init() {}
 
@@ -25,8 +34,8 @@ public struct KeyInterpreter: Sendable {
     /// `control` is the Control key. Returns nil for keys the viewer leaves
     /// to the system; those also cancel a pending count or "g".
     public mutating func interpret(_ characters: String, control: Bool = false) -> ViewerCommand? {
-        let wasG = pendingG
-        pendingG = false
+        let first = pending
+        pending = nil
         if !control, characters.count == 1, let digit = characters.first?.wholeNumberValue,
             digit > 0 || count > 0
         {
@@ -34,6 +43,11 @@ public struct KeyInterpreter: Sendable {
             return nil
         }
         let n = max(count, 1)
+        // A count before the first key of a pair belongs to the pair.
+        if !control, ["g", "]", "["].contains(characters), first == nil {
+            pending = Character(characters)
+            return nil
+        }
         count = 0
         if control {
             switch characters {
@@ -50,10 +64,13 @@ public struct KeyInterpreter: Sendable {
         case "j": return .scrollLines(n)
         case "k": return .scrollLines(-n)
         case " ": return .scrollPages(n)
-        case "g":
-            if wasG { return .top }
-            pendingG = true
-            return nil
+        case "g" where first == "g": return .top
+        case "]" where first == "]": return .nextHeading(n)
+        case "[" where first == "[": return .previousHeading(n)
+        case "h": return .scrollColumns(-n)
+        case "l": return .scrollColumns(n)
+        case "?": return .startBackwardSearch
+        case "t": return .outline
         case "G": return .bottom
         case "/": return .startSearch
         case "n": return .nextMatch(n)

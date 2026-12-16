@@ -38,6 +38,7 @@ struct NodeView: View {
                     .fixedSize()
                     .padding(12)
             }
+            .sideways(ctx)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color.secondary.opacity(0.1), in: RoundedRectangle(cornerRadius: 6))
         case .rule:
@@ -167,6 +168,7 @@ struct TableView: View {
             }
             .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.secondary.opacity(0.3)))
         }
+        .sideways(ctx)
     }
 
     private func row(_ cells: [Inline], bold: Bool) -> some View {
@@ -192,6 +194,10 @@ struct TableView: View {
 /// Inline spans to AttributedString, plus highlighting of the search term.
 struct RenderContext {
     let query: String
+    /// Sideways offset for wide blocks ("h"/"l"), shared by all of them.
+    var column: CGFloat = 0
+    /// Wide blocks report how far they can scroll sideways.
+    var reportOverflow: (CGFloat) -> Void = { _ in }
 
     func attributed(_ inline: Inline) -> AttributedString {
         highlighted(build(inline, intent: []))
@@ -255,5 +261,16 @@ struct RenderContext {
         if strike { a.strikethroughStyle = .single }
         if underline { a.underlineStyle = .single }
         return a
+    }
+}
+
+extension View {
+    /// Follows the shared sideways offset of "h"/"l" and reports how far this
+    /// block can scroll, so "l" stops at the widest one.
+    func sideways(_ ctx: RenderContext) -> some View {
+        scrollPosition(.constant(ScrollPosition(x: ctx.column)))
+            .onScrollGeometryChange(for: CGFloat.self, of: { $0.contentSize.width - $0.containerSize.width }) { _, overflow in
+                ctx.reportOverflow(overflow)
+            }
     }
 }
