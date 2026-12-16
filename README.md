@@ -56,6 +56,18 @@ Markdown files, and the app runs in the App Sandbox with read-only access to
 the files and folders you open and no network. Details, known gaps and how it is tested:
 [SECURITY.md](SECURITY.md).
 
+## Updates
+
+lesewerk updates itself with [Sparkle](https://sparkle-project.org). On the
+second start it asks whether to check automatically; then it reads the appcast
+of the latest release
+(`github.com/thomas-schreck/lesewerk/releases/latest/download/appcast.xml`)
+once a day and asks before installing a newer version. *lesewerk > Check for
+Updates…* checks at once. Updates and the appcast are signed (EdDSA) and
+verified before anything is installed; pre-releases are not offered. The
+download runs in Sparkle's own sandboxed service, the only part of lesewerk
+with network access. Local builds (a version with `+`) never check.
+
 ## Install
 
 Download the DMG from the [releases](https://github.com/thomas-schreck/lesewerk/releases)

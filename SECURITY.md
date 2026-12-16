@@ -95,13 +95,26 @@ Only the latest release and `main` receive security fixes.
   in lesewerk and jumps to `#anchors`. Everything else is blocked with a beep:
   `file:` links to apps or scripts, `javascript:`, `data:` and any other URL
   scheme an installed app may handle.
-- **App Sandbox.** The app runs in the App Sandbox with exactly one
-  entitlement besides the sandbox itself: read-only access to files the user
+- **App Sandbox.** The app runs in the App Sandbox with these
+  entitlements besides the sandbox itself: read-only access to files the user
   opens (`Resources/lesewerk.entitlements`), and read-only bookmarks for
-  the folders the user allows for images. It has no network access, cannot
+  the folders the user allows for images, plus the two mach-lookup names of
+  Sparkle's installer service. It has no network access, cannot
   write files and cannot read other files, even ones next to the document,
   unless the user allowed their folder.
-- **Hardened Runtime** without exceptions.
+- **Updates** (Sparkle): only Sparkle's downloader service
+  (`Sparkle.framework/XPCServices/Downloader.xpc`, sandboxed,
+  `Resources/sparkle-downloader.entitlements`) may use the network; it
+  fetches the appcast of the latest release and the update. Both are signed
+  with an EdDSA key whose public half is in `Info.plist`; the app refuses an
+  unsigned appcast (`SURequireSignedFeed`) and checks the update before
+  unpacking it (`SUVerifyUpdateBeforeExtraction`). CI checks that the app
+  has no network entitlement and the downloader exactly sandbox and
+  network client.
+- **Hardened Runtime** with one exception for now: ad-hoc signed code has no
+  Team ID, so the app turns off library validation to load the embedded
+  `Sparkle.framework`. It goes away once lesewerk is signed with a
+  Developer ID.
 
 ### Known gaps
 

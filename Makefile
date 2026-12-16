@@ -38,6 +38,8 @@ vendor-check:
 # App-Bundle von Hand zusammensetzen und ad-hoc signieren (wie hexwerk):
 # Hardened Runtime ohne Ausnahmen, App Sandbox (Resources/lesewerk.entitlements).
 XPC = $(APP)/Contents/XPCServices/de.schreck-thomas.lesewerk.ImageDecoder.xpc
+# Sparkle (updates) from the resolved package.
+SPARKLE := .build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework
 
 app: build
 	rm -rf $(APP)
@@ -67,6 +69,16 @@ app: build
 	/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $(VERSION)" -c "Set :CFBundleVersion $(BUILD)" $(XPC)/Contents/Info.plist
 	cp .build/release/LesewerkImageDecoder $(XPC)/Contents/MacOS/LesewerkImageDecoder
 	codesign --force --sign - --options runtime --entitlements Resources/imagedecoder.entitlements $(XPC)
+	# Sparkle, re-signed inside out: its installer, the downloader with the
+	# only network entitlement in the bundle, its helpers, then the framework.
+	mkdir -p $(APP)/Contents/Frameworks
+	ditto $(SPARKLE) $(APP)/Contents/Frameworks/Sparkle.framework
+	codesign --force --sign - --options runtime $(APP)/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc
+	codesign --force --sign - --options runtime --entitlements Resources/sparkle-downloader.entitlements \
+		$(APP)/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc
+	codesign --force --sign - --options runtime $(APP)/Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate
+	codesign --force --sign - --options runtime $(APP)/Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app
+	codesign --force --sign - --options runtime $(APP)/Contents/Frameworks/Sparkle.framework
 	codesign --force --sign - --options runtime --entitlements Resources/lesewerk.entitlements $(APP)
 	@echo "→ $(APP)"
 
