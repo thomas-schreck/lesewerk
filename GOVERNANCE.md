@@ -49,7 +49,8 @@ changes, which also go through pull requests.
 - **Approval and merge are always a human decision** by the maintainer.
 - Required for merge:
   - linked issue,
-  - `swift test` passes (CI once available),
+  - the required CI checks pass: `build-test` (build, tests, app bundle)
+    and `address-sanitizer` (tests under the Address Sanitizer),
   - new behavior is covered by tests where practical; bug fixes include a
     regression test,
   - documentation updated where behavior changes.
