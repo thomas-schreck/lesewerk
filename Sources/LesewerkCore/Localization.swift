@@ -28,4 +28,5 @@ private let german: [String: String] = [
     "Important": "Wichtig",
     "Warning": "Warnung",
     "Caution": "Vorsicht",
+    "No headings": "Keine Überschriften",
 ]

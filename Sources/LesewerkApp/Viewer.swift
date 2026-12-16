@@ -25,17 +25,28 @@ struct Viewer: View {
         .frame(minWidth: 480, minHeight: 360)
         .background(
             KeyMonitor { characters, control in
+                if model.outlineEntries != nil {
+                    model.outlineKey(characters)
+                    return true
+                }
                 guard let command = model.keys.interpret(characters, control: control) else { return false }
                 model.perform(command)
                 return true
             }
         )
         .overlay(alignment: .bottom) { bottomBar }
+        .overlay(alignment: .topTrailing) {
+            if let entries = model.outlineEntries {
+                OutlineView(entries: entries, selection: model.outlineSelection) { model.chooseOutline($0) }
+            }
+        }
         .onChange(of: model.searching) { _, searching in searchFocused = searching }
     }
 
     private func documentView(_ document: MarkdownDocument) -> some View {
-        let ctx = RenderContext(query: model.activeQuery)
+        let ctx = RenderContext(query: model.activeQuery, column: model.column) { [weak model] overflow in
+            if let model, overflow > model.widestOverflow { model.widestOverflow = overflow }
+        }
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 14) {
                 ForEach(document.blocks.indices, id: \.self) { index in
@@ -51,6 +62,10 @@ struct Viewer: View {
             .frame(maxWidth: .infinity)
         }
         .scrollPosition($model.position)
+        .onScrollTargetVisibilityChange(idType: Int.self, threshold: 0.01) { model.visibleBlocks = $0 }
+        .onScrollPhaseChange { _, phase in
+            if phase == .interacting { model.scrolledByHand() }
+        }
         .onScrollGeometryChange(for: ScrollGeometry.self, of: { $0 }) { _, geometry in
             model.geometryChanged(geometry)
         }
@@ -65,7 +80,7 @@ struct Viewer: View {
     @ViewBuilder private var bottomBar: some View {
         if model.searching {
             HStack(spacing: 6) {
-                SwiftUI.Text("/").font(.system(.body, design: .monospaced)).foregroundStyle(.secondary)
+                SwiftUI.Text(model.searchBackward ? "?" : "/").font(.system(.body, design: .monospaced)).foregroundStyle(.secondary)
                 TextField(L("Search"), text: $model.query)
                     .textFieldStyle(.plain)
                     .font(.system(.body, design: .monospaced))
@@ -82,13 +97,53 @@ struct Viewer: View {
         } else if !model.matches.isEmpty {
             HStack {
                 Spacer()
-                SwiftUI.Text("/\(model.activeQuery)  " + L("%ld of %ld", model.currentMatch + 1, model.matches.count))
-                    .font(.system(.callout, design: .monospaced))
-                    .padding(.horizontal, 10).padding(.vertical, 4)
-                    .background(.bar, in: Capsule())
+                SwiftUI.Text(
+                    (model.searchBackward ? "?" : "/") + "\(model.activeQuery)  "
+                        + L("%ld of %ld", model.currentMatch + 1, model.matches.count)
+                )
+                .font(.system(.callout, design: .monospaced))
+                .padding(.horizontal, 10).padding(.vertical, 4)
+                .background(.bar, in: Capsule())
             }
             .padding(10)
         }
+    }
+}
+
+/// The headings, to jump to with the keyboard ("t", j/k, Return) or a click.
+struct OutlineView: View {
+    let entries: [OutlineEntry]
+    let selection: Int
+    let choose: (Int) -> Void
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(entries.indices, id: \.self) { row in
+                        SwiftUI.Text(entries[row].title.isEmpty ? " " : entries[row].title)
+                            .font(.system(size: 13, weight: entries[row].level <= 2 ? .semibold : .regular))
+                            .lineLimit(1)
+                            .padding(.leading, CGFloat(entries[row].level - 1) * 12)
+                            .padding(.horizontal, 10).padding(.vertical, 4)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(row == selection ? Color.accentColor.opacity(0.35) : .clear, in: RoundedRectangle(cornerRadius: 4))
+                            .contentShape(Rectangle())
+                            .onTapGesture { choose(row) }
+                            .id(row)
+                    }
+                }
+                .padding(6)
+            }
+            .onAppear { proxy.scrollTo(selection, anchor: .center) }
+            .onChange(of: selection) { _, row in proxy.scrollTo(row) }
+        }
+        .frame(width: 300)
+        .frame(maxHeight: 420)
+        .fixedSize(horizontal: false, vertical: true)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
+        .shadow(radius: 8)
+        .padding(12)
     }
 }
 

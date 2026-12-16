@@ -32,8 +32,11 @@ no themes.
 | `Ctrl-d` / `Ctrl-u` | half a page down / up |
 | `Ctrl-f` / `Ctrl-b`, `Space` | a page down / up |
 | `gg` / `G` | top / bottom |
-| `/` then Return | search; `Esc` in the field cancels |
-| `n` / `N` | next / previous match |
+| `]]` / `[[` | next / previous heading |
+| `t` | list of headings: `j`/`k` choose, Return jumps, `Esc` closes |
+| `h` / `l` | wide code blocks and tables left / right |
+| `/` or `?` then Return | search down or up; `Esc` in the field cancels |
+| `n` / `N` | next / previous match (reversed after `?`) |
 | `Esc` | clear the search |
 | `q` | close the window |
 

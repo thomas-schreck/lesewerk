@@ -21,4 +21,21 @@ import Testing
         #expect(anchors["api-load"] == 1)
         #expect(anchors["getting-started-1"] == 2)
     }
+
+    @Test func outlineListsTopLevelHeadings() {
+        let doc = MarkdownDocument.parse("# A\n\ntext\n\n> # quoted\n\n## B *c*\n")
+        #expect(outline(of: doc).map { "\($0.index) \($0.level) \($0.title)" } == ["0 1 A", "3 2 B c"])
+    }
+
+    @Test func stepping() {
+        let headings = [2, 5, 9]
+        #expect(step(in: headings, from: 0, by: 1) == 2)
+        #expect(step(in: headings, from: 2, by: 1) == 5)
+        #expect(step(in: headings, from: 2, by: 5) == 9)
+        #expect(step(in: headings, from: 9, by: 1) == nil)
+        #expect(step(in: headings, from: 6, by: -1) == 5)
+        #expect(step(in: headings, from: 6, by: -9) == 2)
+        #expect(step(in: headings, from: 2, by: -1) == nil)
+        #expect(step(in: [], from: 0, by: 1) == nil)
+    }
 }

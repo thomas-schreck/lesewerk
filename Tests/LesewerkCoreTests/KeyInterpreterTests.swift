@@ -36,4 +36,15 @@ import Testing
         // An unknown key drops the count.
         #expect(run([("5", false), ("x", false), ("j", false)]) == [.scrollLines(1)])
     }
+
+    @Test func navigationKeys() {
+        #expect(
+            run([("]", false), ("]", false), ("[", false), ("[", false), ("2", false), ("]", false), ("]", false)])
+                == [.nextHeading(1), .previousHeading(1), .nextHeading(2)])
+        #expect(run([("h", false), ("3", false), ("l", false)]) == [.scrollColumns(-1), .scrollColumns(3)])
+        #expect(run([("?", false), ("t", false)]) == [.startBackwardSearch, .outline])
+        // Mixed pairs do nothing; the second key does not start a new pair.
+        #expect(run([("]", false), ("[", false), ("j", false)]) == [.scrollLines(1)])
+        #expect(run([("g", false), ("]", false), ("]", false)]) == [])
+    }
 }

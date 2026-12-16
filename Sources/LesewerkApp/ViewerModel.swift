@@ -22,6 +22,16 @@ final class ViewerModel: ObservableObject {
     @Published var matches: [Int] = []
     @Published var currentMatch = 0
     @Published var notice: String?
+    /// "?" searches towards the top; "n" then also goes up.
+    @Published var searchBackward = false
+    /// Sideways offset of wide code blocks and tables ("h"/"l").
+    @Published var column: CGFloat = 0
+    @Published var outlineEntries: [OutlineEntry]?
+    @Published var outlineSelection = 0
+    /// Top-level blocks on screen; the smallest is where "the cursor" is.
+    var visibleBlocks: [Int] = []
+    /// How far the widest wide block seen so far can scroll sideways.
+    var widestOverflow: CGFloat = 0
 
     let fileURL: URL?
     var keys = KeyInterpreter()
@@ -93,17 +103,28 @@ final class ViewerModel: ObservableObject {
         case .scrollLines(let n): scroll(by: CGFloat(n) * line)
         case .scrollHalfPages(let n): scroll(by: CGFloat(n) * viewport / 2)
         case .scrollPages(let n): scroll(by: CGFloat(n) * max(viewport - line, line))
-        case .top: position.scrollTo(edge: .top)
-        case .bottom: position.scrollTo(edge: .bottom)
-        case .startSearch: searching = true
-        case .nextMatch(let n): step(n)
-        case .previousMatch(let n): step(-n)
+        case .top:
+            jumpTarget = nil
+            position.scrollTo(edge: .top)
+        case .bottom:
+            jumpTarget = nil
+            position.scrollTo(edge: .bottom)
+        case .startSearch, .startBackwardSearch:
+            searchBackward = command == .startBackwardSearch
+            searching = true
+        case .nextMatch(let n): step(searchBackward ? -n : n)
+        case .previousMatch(let n): step(searchBackward ? n : -n)
+        case .nextHeading(let n): jumpHeading(by: n)
+        case .previousHeading(let n): jumpHeading(by: -n)
+        case .scrollColumns(let n): column = min(max(column + CGFloat(n) * 60, 0), widestOverflow)
+        case .outline: showOutline()
         case .clearSearch: clearSearch()
         case .close: NSApp.keyWindow?.performClose(nil)
         }
     }
 
     private func scroll(by delta: CGFloat) {
+        jumpTarget = nil
         let maxOffset = max(contentHeight - viewport, 0)
         position.scrollTo(y: min(max(offset + delta, 0), maxOffset))
     }
@@ -116,8 +137,71 @@ final class ViewerModel: ObservableObject {
             if !query.isEmpty { show(L("No matches")) }
             return
         }
-        currentMatch = 0
+        // From where the reader is, like Vim: "/" takes the first match from
+        // the top block on, "?" the last one above it; both wrap around.
+        let top = topBlock
+        if searchBackward {
+            currentMatch = matches.lastIndex { $0 < top } ?? matches.count - 1
+        } else {
+            currentMatch = matches.firstIndex { $0 >= top } ?? 0
+        }
         jump()
+    }
+
+    /// Where the last jump goes. While its animation runs the visible
+    /// blocks are not there yet, so a quick second "]]" starts from here.
+    private var jumpTarget: Int?
+
+    private var topBlock: Int { jumpTarget ?? visibleBlocks.min() ?? 0 }
+
+    /// The reader scrolled by other means; the last jump no longer counts.
+    func scrolledByHand() {
+        jumpTarget = nil
+    }
+
+    private func jumpHeading(by n: Int) {
+        guard let document, let target = LesewerkCore.step(in: outline(of: document).map(\.index), from: topBlock, by: n) else {
+            NSSound.beep()
+            return
+        }
+        scrollToBlock(target)
+    }
+
+    private func scrollToBlock(_ index: Int) {
+        jumpTarget = index
+        withAnimation(.easeOut(duration: 0.15)) { position.scrollTo(id: index, anchor: .top) }
+    }
+
+    private func showOutline() {
+        guard let document else { return }
+        let entries = outline(of: document)
+        guard !entries.isEmpty else {
+            show(L("No headings"))
+            return
+        }
+        outlineSelection = entries.lastIndex { $0.index <= topBlock } ?? 0
+        outlineEntries = entries
+    }
+
+    /// Keys while the outline is open. Everything else is swallowed so the
+    /// document does not move behind it.
+    func outlineKey(_ characters: String) {
+        guard let entries = outlineEntries else { return }
+        switch characters {
+        case "j", "\u{F701}": outlineSelection = min(outlineSelection + 1, entries.count - 1)
+        case "k", "\u{F700}": outlineSelection = max(outlineSelection - 1, 0)
+        case "g": outlineSelection = 0
+        case "G": outlineSelection = entries.count - 1
+        case "\r", "l": chooseOutline(outlineSelection)
+        case "\u{1B}", "q", "t", "h": outlineEntries = nil
+        default: break
+        }
+    }
+
+    func chooseOutline(_ row: Int) {
+        guard let entries = outlineEntries, entries.indices.contains(row) else { return }
+        outlineEntries = nil
+        scrollToBlock(entries[row].index)
     }
 
     func cancelSearch() {
@@ -138,9 +222,7 @@ final class ViewerModel: ObservableObject {
     }
 
     private func jump() {
-        withAnimation(.easeOut(duration: 0.15)) {
-            position.scrollTo(id: matches[currentMatch], anchor: .top)
-        }
+        scrollToBlock(matches[currentMatch])
     }
 
     func open(_ destination: String) {
@@ -152,9 +234,7 @@ final class ViewerModel: ObservableObject {
                 if let error { NSApp.presentError(error) }
             }
         case .anchor(let anchor):
-            if let index = anchors[anchor.lowercased()] {
-                withAnimation(.easeOut(duration: 0.15)) { position.scrollTo(id: index, anchor: .top) }
-            }
+            if let index = anchors[anchor.lowercased()] { scrollToBlock(index) }
         case .blocked:
             NSSound.beep()
             show(L("Link blocked: %@", destination))
