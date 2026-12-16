@@ -26,6 +26,9 @@ no themes.
 - Links: web and mail links open in the default apps, links to other
   Markdown files open in lesewerk, `#anchors` jump to headings
 - Opens `.md` files from Finder (it registers as their default viewer)
+- Quick Look: space in the Finder shows the file as lesewerk does, without
+  images. If another Markdown previewer is installed, choose lesewerk in
+  System Settings > General > Login Items & Extensions > Quick Look.
 
 ## Keys
 

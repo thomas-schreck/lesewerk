@@ -37,6 +37,7 @@ build:
 	swift build -c release --product LesewerkApp
 	swift build -c release --product LesewerkImageDecoder
 	swift build -c release --product LesewerkImageFetcher
+	swift build -c release --product LesewerkQuickLook
 
 # Tests with line coverage per module (Markdown table).
 coverage:
@@ -61,6 +62,7 @@ vendor-check:
 # Hardened Runtime ohne Ausnahmen, App Sandbox (Resources/lesewerk.entitlements).
 XPC = $(APP)/Contents/XPCServices/de.schreck-thomas.lesewerk.ImageDecoder.xpc
 FETCHER = $(APP)/Contents/XPCServices/de.schreck-thomas.lesewerk.ImageFetcher.xpc
+QUICKLOOK = $(APP)/Contents/PlugIns/LesewerkQuickLook.appex
 # Sparkle (updates) from the resolved package.
 SPARKLE := .build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework
 
@@ -100,6 +102,15 @@ app: build
 	/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $(VERSION)" -c "Set :CFBundleVersion $(BUILD)" $(FETCHER)/Contents/Info.plist
 	cp .build/release/LesewerkImageFetcher $(FETCHER)/Contents/MacOS/LesewerkImageFetcher
 	$(CODESIGN) --entitlements Resources/imagefetcher.entitlements $(FETCHER)
+	# Quick Look preview: its own sandbox, reads only the previewed file.
+	# It draws formulas too, so it gets the math font bundle (already
+	# stripped above).
+	mkdir -p $(QUICKLOOK)/Contents/MacOS $(QUICKLOOK)/Contents/Resources
+	cp Resources/QuickLook-Info.plist $(QUICKLOOK)/Contents/Info.plist
+	/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $(VERSION)" -c "Set :CFBundleVersion $(BUILD)" $(QUICKLOOK)/Contents/Info.plist
+	cp .build/release/LesewerkQuickLook $(QUICKLOOK)/Contents/MacOS/LesewerkQuickLook
+	cp -R $(APP)/Contents/Resources/*.bundle $(QUICKLOOK)/Contents/Resources/
+	$(CODESIGN) --entitlements Resources/quicklook.entitlements $(QUICKLOOK)
 	# Sparkle, re-signed inside out: its installer, the downloader with the
 	# only network entitlement in the bundle, its helpers, then the framework.
 	mkdir -p $(APP)/Contents/Frameworks

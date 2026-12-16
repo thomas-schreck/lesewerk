@@ -56,6 +56,12 @@ jobs:
           codesign -dv "$xpc" 2>&1 | grep -q 'flags=.*runtime'
           ents=$(codesign -d --entitlements - --xml "$xpc" | plutil -convert json -o - -)
           test "$ents" = '{"com.apple.security.app-sandbox":true}'
+          # The Quick Look preview: hardened, sandbox and nothing else.
+          ql=dist/lesewerk.app/Contents/PlugIns/LesewerkQuickLook.appex
+          codesign --verify --strict "$ql"
+          codesign -dv "$ql" 2>&1 | grep -q 'flags=.*runtime'
+          ents=$(codesign -d --entitlements - --xml "$ql" | plutil -convert json -o - -)
+          test "$ents" = '{"com.apple.security.app-sandbox":true}'
           # Network only in the image fetcher and Sparkle's downloader
           # service, never in the app.
           ! codesign -d --entitlements - dist/lesewerk.app | grep -q com.apple.security.network

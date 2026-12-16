@@ -40,6 +40,8 @@ private let german: [String: String] = [
     "This document has images from the web. Loading them tells their servers that you opened it.":
         "Dieses Dokument enthält Bilder aus dem Netz. Wer sie lädt, verrät deren Servern, dass das Dokument geöffnet wurde.",
     "Load Images": "Bilder laden",
+    "Image not shown in the preview: %@": "Bild in der Vorschau nicht gezeigt: %@",
+    "The file could not be read.": "Die Datei ließ sich nicht lesen.",
     "Only https addresses on the internet are loaded.": "Geladen werden nur https-Adressen im Internet.",
     "The image could not be downloaded.": "Das Bild ließ sich nicht herunterladen.",
     "lesewerk may read the images and Markdown files in this folder and its subfolders.":

@@ -71,6 +71,13 @@ Only the latest release and `main` receive security fixes.
   formula at most 4000 × 1000 points. Drawn diagrams, typeset formulas and
   decoded images are cached by bytes (256 MB, 128 MB and 256 MB), the
   oldest dropped first, so a document cannot make lesewerk hold gigabytes.
+- **Quick Look preview.** Pressing space in the Finder shows a Markdown
+  file through an app extension in its own sandboxed process
+  (`LesewerkQuickLook.appex`, `Resources/quicklook.entitlements`: the
+  sandbox and nothing else), which Quick Look gives read access to the
+  previewed file only. It uses the same parser, limits and views as the
+  app, shows no images (neither local nor from the web) and opens no
+  links.
 - **Images from the web only on request.** They would tell their server
   that the document was opened (tracking pixels), so a document with such
   images shows a bar, and they load only after "Load Images", for that

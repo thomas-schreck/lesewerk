@@ -21,6 +21,7 @@ let package = Package(
         .executable(name: "LesewerkApp", targets: ["LesewerkApp"]),
         .executable(name: "LesewerkImageDecoder", targets: ["LesewerkImageDecoder"]),
         .executable(name: "LesewerkImageFetcher", targets: ["LesewerkImageFetcher"]),
+        .executable(name: "LesewerkQuickLook", targets: ["LesewerkQuickLook"]),
         .library(name: "LesewerkCore", targets: ["LesewerkCore"]),
     ],
     dependencies: [
@@ -45,12 +46,21 @@ let package = Package(
         ),
         // The macOS app. Built as a plain executable; `make app` wraps it into
         // lesewerk.app (no Xcode project).
-        .executableTarget(
-            name: "LesewerkApp",
+        // Draws the document model (SwiftUI), for the app and the Quick Look
+        // preview.
+        .target(
+            name: "LesewerkRender",
             dependencies: [
                 "LesewerkCore",
                 .product(name: "SwiftMath", package: "SwiftMath"),
                 .product(name: "BeautifulMermaid", package: "beautiful-mermaid-swift"),
+            ]
+        ),
+        .executableTarget(
+            name: "LesewerkApp",
+            dependencies: [
+                "LesewerkCore",
+                "LesewerkRender",
                 .product(name: "Sparkle", package: "Sparkle"),
             ],
             // `make app` puts Sparkle.framework into Contents/Frameworks.
@@ -63,6 +73,18 @@ let package = Package(
         // The image fetcher service: downloads images from the web the user
         // asked for, the only process with network access; no files.
         .executableTarget(name: "LesewerkImageFetcher", dependencies: ["LesewerkCore"]),
+        // The Quick Look preview extension: an app extension, so its entry
+        // point is _NSExtensionMain. `make app` puts it into
+        // lesewerk.app/Contents/PlugIns.
+        .executableTarget(
+            name: "LesewerkQuickLook",
+            dependencies: ["LesewerkCore", "LesewerkRender"],
+            swiftSettings: [.unsafeFlags(["-application-extension"])],
+            linkerSettings: [
+                .unsafeFlags(["-Xlinker", "-e", "-Xlinker", "_NSExtensionMain"]),
+                .linkedFramework("QuickLookUI"),
+            ]
+        ),
         .testTarget(
             name: "LesewerkCoreTests",
             dependencies: ["LesewerkCore"],

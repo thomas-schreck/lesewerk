@@ -4,11 +4,16 @@ import SwiftUI
 /// Draws the document model with semantic colors only, so light and dark
 /// mode follow the system without any theme code. The model bounds the
 /// nesting depth, so these views may recurse.
-struct NodeView: View {
+public struct NodeView: View {
     let node: Node
     let ctx: RenderContext
 
-    var body: some View {
+    public init(node: Node, ctx: RenderContext) {
+        self.node = node
+        self.ctx = ctx
+    }
+
+    public var body: some View {
         switch node {
         case .heading(let level, let inline):
             VStack(alignment: .leading, spacing: 6) {
@@ -205,7 +210,12 @@ struct TableView: View {
 }
 
 /// Inline spans to AttributedString, plus highlighting of the search term.
-struct RenderContext {
+public struct RenderContext {
+    /// Links whose text is another address than their target (see
+    /// LinkPolicy.isDeceptive) are rendered with this scheme; the app asks
+    /// before it opens them.
+    public static let confirmScheme = "lesewerk-confirm"
+
     let query: String
     /// The document's URL, for relative image paths.
     var base: URL?
@@ -213,14 +223,30 @@ struct RenderContext {
     var imageEpoch = 0
     /// The user asked to load this document's images from the web.
     var remoteImages = false
+    /// False in the Quick Look preview: no images at all.
+    var images = true
     /// Text size factor (⌘+ / ⌘-), see TextScale.
-    var scale: CGFloat = 1
+    public var scale: CGFloat = 1
 
     func size(_ points: CGFloat) -> CGFloat { (points * scale).rounded() }
     /// Sideways offset for wide blocks ("h"/"l"), shared by all of them.
     var column: CGFloat = 0
     /// Wide blocks report how far they can scroll sideways.
     var reportOverflow: (CGFloat) -> Void = { _ in }
+
+    public init(
+        query: String, base: URL?, imageEpoch: Int = 0, remoteImages: Bool = false, images: Bool = true,
+        scale: CGFloat = 1, column: CGFloat = 0, reportOverflow: @escaping (CGFloat) -> Void = { _ in }
+    ) {
+        self.query = query
+        self.base = base
+        self.imageEpoch = imageEpoch
+        self.remoteImages = remoteImages
+        self.images = images
+        self.scale = scale
+        self.column = column
+        self.reportOverflow = reportOverflow
+    }
 
     func attributed(_ inline: Inline) -> AttributedString {
         highlighted(build(inline, intent: []))
@@ -262,7 +288,7 @@ struct RenderContext {
                 // whose text is another address than its target asks first.
                 if let destination, LinkPolicy.isDeceptive(text: i.plainText, destination: destination) {
                     var confirm = URLComponents()
-                    confirm.scheme = ViewerModel.confirmScheme
+                    confirm.scheme = RenderContext.confirmScheme
                     confirm.queryItems = [URLQueryItem(name: "shown", value: i.plainText), URLQueryItem(name: "to", value: destination)]
                     a.link = confirm.url
                 } else if let destination, let url = URL(string: destination) {
