@@ -5,6 +5,7 @@ import SwiftUI
 struct Viewer: View {
     @StateObject private var model: ViewerModel
     @FocusState private var searchFocused: Bool
+    @AppStorage(TextScale.key) private var textScale = 1.0
 
     init(data: Data, fileURL: URL?) {
         _model = StateObject(wrappedValue: ViewerModel(data: data, fileURL: fileURL))
@@ -44,7 +45,8 @@ struct Viewer: View {
     }
 
     private func documentView(_ document: MarkdownDocument) -> some View {
-        let ctx = RenderContext(query: model.activeQuery, column: model.column) { [weak model] overflow in
+        let ctx = RenderContext(query: model.activeQuery, scale: TextScale.clamped(textScale), column: model.column) {
+            [weak model] overflow in
             if let model, overflow > model.widestOverflow { model.widestOverflow = overflow }
         }
         return ScrollView {
@@ -56,7 +58,7 @@ struct Viewer: View {
             }
             .scrollTargetLayout()
             .textSelection(.enabled)
-            .frame(maxWidth: 760, alignment: .leading)
+            .frame(maxWidth: 760 * ctx.scale, alignment: .leading)
             .padding(.horizontal, 32)
             .padding(.vertical, 28)
             .frame(maxWidth: .infinity)

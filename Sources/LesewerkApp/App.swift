@@ -33,5 +33,40 @@ struct LesewerkApp: App {
         DocumentGroup(viewing: MarkdownFile.self) { file in
             Viewer(data: file.document.data, fileURL: file.fileURL)
         }
+        .commands { TextSizeCommands() }
+    }
+}
+
+/// The text size of all windows, remembered between launches.
+enum TextScale {
+    static let key = "textScale"
+    static let range = 0.7 ... 2.0
+    static let step = 0.1
+
+    static func clamped(_ value: Double) -> CGFloat {
+        CGFloat(min(max(value, range.lowerBound), range.upperBound))
+    }
+}
+
+struct TextSizeCommands: Commands {
+    @AppStorage(TextScale.key) private var textScale = 1.0
+
+    var body: some Commands {
+        CommandGroup(after: .toolbar) {
+            Button(L("Bigger")) { set(textScale + TextScale.step) }
+                .keyboardShortcut("+")
+                .disabled(textScale >= TextScale.range.upperBound)
+            Button(L("Smaller")) { set(textScale - TextScale.step) }
+                .keyboardShortcut("-")
+                .disabled(textScale <= TextScale.range.lowerBound)
+            Button(L("Actual Size")) { textScale = 1 }
+                .keyboardShortcut("0")
+            Divider()
+        }
+    }
+
+    private func set(_ value: Double) {
+        // Rounded so ten steps up and down end exactly at 1.0 again.
+        textScale = (Double(TextScale.clamped(value)) * 10).rounded() / 10
     }
 }
