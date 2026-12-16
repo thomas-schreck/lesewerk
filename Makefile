@@ -5,6 +5,27 @@ APP := dist/lesewerk.app
 # five commits after v0.2.0 (scripts/version.sh); computed once per run.
 VERSION ?= $(eval VERSION := $(shell scripts/version.sh))$(VERSION)
 BUILD   ?= 1
+# 1 only in the release workflow: the app then checks for updates (Sparkle).
+# Every other build leaves updates off, whatever its version.
+UPDATES ?= 0
+# Signing: ad-hoc by default; the release workflow passes a Developer ID
+# (SIGN_ID="Developer ID Application: …"), which adds a secure timestamp and
+# drops the library validation exception that ad-hoc signing needs for
+# Sparkle.framework (no Team ID to match).
+SIGN_ID ?= -
+ifeq ($(SIGN_ID),-)
+CODESIGN := codesign --force --sign - --options runtime
+APP_ENTITLEMENTS := Resources/lesewerk.entitlements
+else
+CODESIGN := codesign --force --sign "$(SIGN_ID)" --timestamp --options runtime
+APP_ENTITLEMENTS := .build/lesewerk-developer-id.entitlements
+endif
+# Notarization (`make dist`): a notarytool keychain profile (NOTARY_PROFILE),
+# or the App Store Connect API key in NOTARY_KEY_PATH, NOTARY_KEY_ID and
+# NOTARY_ISSUER_ID (release workflow). Without either, nothing is notarized.
+NOTARY_PROFILE ?=
+export NOTARY_PROFILE
+NOTARIZE := $(if $(or $(NOTARY_PROFILE),$(NOTARY_KEY_PATH)),scripts/notarize.sh)
 COMMIT  ?= $(shell git rev-parse --short HEAD 2>/dev/null)
 
 .PHONY: test build app install-app dist sbom vendor-check clean coverage format lint icon
@@ -49,7 +70,8 @@ app: build
 	printf '"Markdown Document" = "Markdown-Dokument";\n"Plain Text" = "Reiner Text";\n' > $(APP)/Contents/Resources/de.lproj/InfoPlist.strings
 	cp Resources/Info.plist $(APP)/Contents/Info.plist
 	/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $(VERSION)" \
-		-c "Set :CFBundleVersion $(BUILD)" -c "Add :LesewerkCommit string $(COMMIT)" $(APP)/Contents/Info.plist
+		-c "Set :CFBundleVersion $(BUILD)" -c "Add :LesewerkCommit string $(COMMIT)" \
+		-c "Add :LesewerkUpdates bool $(if $(filter 1,$(UPDATES)),true,false)" $(APP)/Contents/Info.plist
 	cp .build/release/LesewerkApp $(APP)/Contents/MacOS/LesewerkApp
 	# Resource bundles of packages (SwiftMath's fonts). Their accessor looks in
 	# Contents/Resources and stops the app if the bundle is missing.
@@ -68,18 +90,20 @@ app: build
 	cp Resources/ImageDecoder-Info.plist $(XPC)/Contents/Info.plist
 	/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $(VERSION)" -c "Set :CFBundleVersion $(BUILD)" $(XPC)/Contents/Info.plist
 	cp .build/release/LesewerkImageDecoder $(XPC)/Contents/MacOS/LesewerkImageDecoder
-	codesign --force --sign - --options runtime --entitlements Resources/imagedecoder.entitlements $(XPC)
+	$(CODESIGN) --entitlements Resources/imagedecoder.entitlements $(XPC)
 	# Sparkle, re-signed inside out: its installer, the downloader with the
 	# only network entitlement in the bundle, its helpers, then the framework.
 	mkdir -p $(APP)/Contents/Frameworks
 	ditto $(SPARKLE) $(APP)/Contents/Frameworks/Sparkle.framework
-	codesign --force --sign - --options runtime $(APP)/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc
-	codesign --force --sign - --options runtime --entitlements Resources/sparkle-downloader.entitlements \
+	$(CODESIGN) $(APP)/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc
+	$(CODESIGN) --entitlements Resources/sparkle-downloader.entitlements \
 		$(APP)/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc
-	codesign --force --sign - --options runtime $(APP)/Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate
-	codesign --force --sign - --options runtime $(APP)/Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app
-	codesign --force --sign - --options runtime $(APP)/Contents/Frameworks/Sparkle.framework
-	codesign --force --sign - --options runtime --entitlements Resources/lesewerk.entitlements $(APP)
+	$(CODESIGN) $(APP)/Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate
+	$(CODESIGN) $(APP)/Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app
+	$(CODESIGN) $(APP)/Contents/Frameworks/Sparkle.framework
+	$(if $(filter-out -,$(SIGN_ID)),cp Resources/lesewerk.entitlements $(APP_ENTITLEMENTS) && \
+		/usr/libexec/PlistBuddy -c "Delete :com.apple.security.cs.disable-library-validation" $(APP_ENTITLEMENTS))
+	$(CODESIGN) --entitlements $(APP_ENTITLEMENTS) $(APP)
 	@echo "→ $(APP)"
 
 # Ersetzt /Applications/lesewerk.app (alte Version in den Papierkorb).
@@ -93,11 +117,16 @@ install-app: app
 
 # Release artifacts: app as DMG and ZIP, SHA256SUMS.
 dist: app
+	@if [ -n "$(NOTARIZE)" ] && [ "$(SIGN_ID)" = - ]; then echo "notarization needs SIGN_ID (Developer ID)" >&2; exit 1; fi
 	rm -rf .build/dist && mkdir -p .build/dist/dmg
 	rm -f dist/lesewerk-*.dmg dist/lesewerk-*.zip dist/SHA256SUMS
+	# Notarized before packing, so ZIP and DMG carry the stapled app.
+	$(if $(NOTARIZE),$(NOTARIZE) $(APP))
 	ditto -c -k --keepParent $(APP) dist/lesewerk-$(VERSION).zip
 	cp -R $(APP) .build/dist/dmg/ && ln -s /Applications .build/dist/dmg/Applications
 	hdiutil create -quiet -volname "lesewerk $(VERSION)" -srcfolder .build/dist/dmg -ov -format UDZO dist/lesewerk-$(VERSION).dmg
+	$(if $(NOTARIZE),codesign --force --sign "$(SIGN_ID)" --timestamp dist/lesewerk-$(VERSION).dmg)
+	$(if $(NOTARIZE),$(NOTARIZE) dist/lesewerk-$(VERSION).dmg)
 	cd dist && shasum -a 256 lesewerk-$(VERSION).dmg lesewerk-$(VERSION).zip > SHA256SUMS
 	@cat dist/SHA256SUMS
 

@@ -47,9 +47,13 @@ final class ViewerModel: ObservableObject {
 
     private var watcher: FileWatcher?
 
-    init(data: Data, fileURL: URL?) {
+    init(data: Data, oversize: Int?, fileURL: URL?) {
         self.fileURL = fileURL
-        Task { await load(data) }
+        if let oversize {
+            showTooLarge(oversize)
+        } else {
+            Task { await load(data) }
+        }
         if let fileURL {
             watcher = FileWatcher(url: fileURL) { [weak self] in self?.reload() }
         }
@@ -69,19 +73,50 @@ final class ViewerModel: ObservableObject {
             content = .document(document)
             imageFolder = folderToAsk(for: document)
         case .failure(.tooLarge(let bytes)):
-            let size: (Int) -> String = { ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file) }
-            content = .failed(L("The file is too large to show (%@, at most %@).", size(bytes), size(MarkdownDocument.maxBytes)))
+            showTooLarge(bytes)
         }
     }
+
+    private func showTooLarge(_ bytes: Int) {
+        let size: (Int) -> String = { ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file) }
+        content = .failed(L("The file is too large to show (%@, at most %@).", size(bytes), size(MarkdownDocument.maxBytes)))
+    }
+
+    /// At most one reload runs; changes during it lead to one more after it,
+    /// so an editor saving often cannot pile up parses of a slow document.
+    private var reloading = false
+    private var reloadAgain = false
 
     /// The file changed on disk: show the new content at the same place and
     /// refresh the search. An unreadable file (mid-save, deleted) keeps the
     /// old content.
     private func reload() {
         guard let fileURL else { return }
+        guard !reloading else {
+            reloadAgain = true
+            return
+        }
+        reloading = true
         let keep = offset
         Task {
-            guard let data = await Task.detached(operation: { try? Data(contentsOf: fileURL) }).value else { return }
+            defer {
+                reloading = false
+                if reloadAgain {
+                    reloadAgain = false
+                    reload()
+                }
+            }
+            // The size first, as when opening: a file grown past the limit is not read.
+            let read = await Task.detached { () -> (Data?, Int?) in
+                let size = (try? FileManager.default.attributesOfItem(atPath: fileURL.path)[.size] as? NSNumber)?.intValue ?? 0
+                if size > MarkdownDocument.maxBytes { return (nil, size) }
+                return (try? Data(contentsOf: fileURL), nil)
+            }.value
+            if let oversize = read.1 {
+                showTooLarge(oversize)
+                return
+            }
+            guard let data = read.0 else { return }
             await load(data)
             if !activeQuery.isEmpty {
                 matches = document.map { matchingBlocks(in: $0, query: activeQuery) } ?? []
@@ -266,6 +301,23 @@ final class ViewerModel: ObservableObject {
             NSSound.beep()
             show(L("Link blocked: %@", destination))
         }
+    }
+
+    /// Links whose text is another address than their target (see
+    /// LinkPolicy.isDeceptive) are rendered with this scheme.
+    nonisolated static let confirmScheme = "lesewerk-confirm"
+
+    func confirmAndOpen(_ url: URL) {
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        guard let to = items.first(where: { $0.name == "to" })?.value else { return }
+        let shown = items.first { $0.name == "shown" }?.value ?? ""
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = L("Open this link?")
+        alert.informativeText = L("The link shows “%@” but leads to %@.", shown, to)
+        alert.addButton(withTitle: L("Cancel"))
+        alert.addButton(withTitle: L("Open Link"))
+        if alert.runModal() == .alertSecondButtonReturn { open(to) }
     }
 
     func show(_ message: String) {

@@ -14,12 +14,22 @@ struct MarkdownFile: FileDocument {
     static var readableContentTypes: [UTType] { [.markdown, .plainText] }
 
     let data: Data
+    /// The size of a file over MarkdownDocument.maxBytes, which is not read.
+    let oversize: Int?
 
     init(configuration: ReadConfiguration) throws {
+        // The size first: a huge file is not read into memory just to be refused.
+        let size = (configuration.file.fileAttributes[FileAttributeKey.size.rawValue] as? NSNumber)?.intValue ?? 0
+        if size > MarkdownDocument.maxBytes {
+            data = Data()
+            oversize = size
+            return
+        }
         guard let data = configuration.file.regularFileContents else {
             throw CocoaError(.fileReadCorruptFile)
         }
         self.data = data
+        oversize = nil
     }
 
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
@@ -33,7 +43,7 @@ struct LesewerkApp: App {
 
     var body: some Scene {
         DocumentGroup(viewing: MarkdownFile.self) { file in
-            Viewer(data: file.document.data, fileURL: file.fileURL)
+            Viewer(data: file.document.data, oversize: file.document.oversize, fileURL: file.fileURL)
         }
         .commands {
             UpdateCommands()

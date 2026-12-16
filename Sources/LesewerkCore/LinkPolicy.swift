@@ -41,4 +41,39 @@ public enum LinkPolicy {
     private static func markdownTarget(_ url: URL) -> LinkTarget {
         markdownExtensions.contains(url.pathExtension.lowercased()) ? .markdown(url) : .blocked
     }
+
+    /// True if a link's text is a web address of another host than the one
+    /// it leads to, as in `[https://bank.example](https://evil.example)`:
+    /// lesewerk asks before opening it. Text that is not an address (a
+    /// sentence, a name) is fine.
+    public static func isDeceptive(text: String, destination: String) -> Bool {
+        guard let shown = shownHost(text.trimmingCharacters(in: .whitespacesAndNewlines)),
+            let url = URL(string: destination.trimmingCharacters(in: .whitespaces)),
+            let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
+            let host = url.host
+        else { return false }
+        return normalized(shown) != normalized(host)
+    }
+
+    /// The host of text that reads as a web address: "https://a.example/x",
+    /// "www.a.example" or "a.example/x"; nil for anything else.
+    private static func shownHost(_ text: String) -> String? {
+        guard !text.isEmpty, !text.contains(where: \.isWhitespace) else { return nil }
+        if let url = URL(string: text), let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" {
+            return url.host
+        }
+        let host = String(text.prefix { $0 != "/" && $0 != "?" && $0 != "#" })
+        let labels = host.split(separator: ".", omittingEmptySubsequences: false)
+        guard labels.count >= 2, labels.allSatisfy({ !$0.isEmpty && $0.allSatisfy { $0.isLetter || $0.isNumber || $0 == "-" } }),
+            labels.last!.allSatisfy(\.isLetter), labels.last!.count >= 2
+        else { return nil }
+        return host
+    }
+
+    private static func normalized(_ host: String) -> String {
+        var h = host.lowercased()
+        if h.hasSuffix(".") { h.removeLast() }
+        if h.hasPrefix("www.") { h.removeFirst(4) }
+        return h
+    }
 }
