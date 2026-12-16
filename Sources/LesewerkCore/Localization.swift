@@ -37,6 +37,11 @@ private let german: [String: String] = [
     "The diagram could not be drawn: %@": "Das Diagramm konnte nicht gezeichnet werden: %@",
     "The diagram is too large to draw.": "Das Diagramm ist zu groß zum Zeichnen.",
     "Remote image not loaded: %@": "Bild aus dem Netz nicht geladen: %@",
+    "This document has images from the web. Loading them tells their servers that you opened it.":
+        "Dieses Dokument enthält Bilder aus dem Netz. Wer sie lädt, verrät deren Servern, dass das Dokument geöffnet wurde.",
+    "Load Images": "Bilder laden",
+    "Only https addresses on the internet are loaded.": "Geladen werden nur https-Adressen im Internet.",
+    "The image could not be downloaded.": "Das Bild ließ sich nicht herunterladen.",
     "lesewerk may read the images and Markdown files in this folder and its subfolders.":
         "lesewerk darf die Bilder und Markdown-Dateien in diesem Ordner und seinen Unterordnern lesen.",
     "Allow": "Freigeben",

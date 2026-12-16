@@ -36,6 +36,9 @@ final class ViewerModel: ObservableObject {
     /// there is nothing to ask.
     @Published var imageFolder: URL?
     @Published var imageEpoch = 0
+    /// Images from the web load only after the user asks, per window.
+    enum RemoteImages { case none, offered, allowed, declined }
+    @Published var remoteImages = RemoteImages.none
 
     let fileURL: URL?
     var keys = KeyInterpreter()
@@ -72,6 +75,9 @@ final class ViewerModel: ObservableObject {
             anchors = headingAnchors(in: document)
             content = .document(document)
             imageFolder = folderToAsk(for: document)
+            if remoteImages == .none || remoteImages == .offered {
+                remoteImages = ImagePolicy.remoteImages(in: document, base: fileURL).isEmpty ? .none : .offered
+            }
         case .failure(.tooLarge(let bytes)):
             showTooLarge(bytes)
         }

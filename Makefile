@@ -36,6 +36,7 @@ test:
 build:
 	swift build -c release --product LesewerkApp
 	swift build -c release --product LesewerkImageDecoder
+	swift build -c release --product LesewerkImageFetcher
 
 # Tests with line coverage per module (Markdown table).
 coverage:
@@ -59,6 +60,7 @@ vendor-check:
 # App-Bundle von Hand zusammensetzen und ad-hoc signieren (wie hexwerk):
 # Hardened Runtime ohne Ausnahmen, App Sandbox (Resources/lesewerk.entitlements).
 XPC = $(APP)/Contents/XPCServices/de.schreck-thomas.lesewerk.ImageDecoder.xpc
+FETCHER = $(APP)/Contents/XPCServices/de.schreck-thomas.lesewerk.ImageFetcher.xpc
 # Sparkle (updates) from the resolved package.
 SPARKLE := .build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework
 
@@ -91,6 +93,13 @@ app: build
 	/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $(VERSION)" -c "Set :CFBundleVersion $(BUILD)" $(XPC)/Contents/Info.plist
 	cp .build/release/LesewerkImageDecoder $(XPC)/Contents/MacOS/LesewerkImageDecoder
 	$(CODESIGN) --entitlements Resources/imagedecoder.entitlements $(XPC)
+	# Image fetcher service: sandbox and outgoing connections only, for the
+	# images from the web the user asks for.
+	mkdir -p $(FETCHER)/Contents/MacOS
+	cp Resources/ImageFetcher-Info.plist $(FETCHER)/Contents/Info.plist
+	/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $(VERSION)" -c "Set :CFBundleVersion $(BUILD)" $(FETCHER)/Contents/Info.plist
+	cp .build/release/LesewerkImageFetcher $(FETCHER)/Contents/MacOS/LesewerkImageFetcher
+	$(CODESIGN) --entitlements Resources/imagefetcher.entitlements $(FETCHER)
 	# Sparkle, re-signed inside out: its installer, the downloader with the
 	# only network entitlement in the bundle, its helpers, then the framework.
 	mkdir -p $(APP)/Contents/Frameworks

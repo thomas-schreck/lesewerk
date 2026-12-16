@@ -20,6 +20,7 @@ let package = Package(
     products: [
         .executable(name: "LesewerkApp", targets: ["LesewerkApp"]),
         .executable(name: "LesewerkImageDecoder", targets: ["LesewerkImageDecoder"]),
+        .executable(name: "LesewerkImageFetcher", targets: ["LesewerkImageFetcher"]),
         .library(name: "LesewerkCore", targets: ["LesewerkCore"]),
     ],
     dependencies: [
@@ -59,6 +60,9 @@ let package = Package(
         // without file or network access. `make app` puts it into
         // lesewerk.app/Contents/XPCServices.
         .executableTarget(name: "LesewerkImageDecoder", dependencies: ["LesewerkCore"]),
+        // The image fetcher service: downloads images from the web the user
+        // asked for, the only process with network access; no files.
+        .executableTarget(name: "LesewerkImageFetcher", dependencies: ["LesewerkCore"]),
         .testTarget(
             name: "LesewerkCoreTests",
             dependencies: ["LesewerkCore"],

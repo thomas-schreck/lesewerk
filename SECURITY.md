@@ -2,7 +2,7 @@
 
 lesewerk is built to open Markdown files from anywhere, so every file is
 treated as hostile. Bugs that let a crafted file crash or hang the app,
-exhaust memory, load anything from the network, read files the user did not
+exhaust memory, load anything from the network unasked, read files the user did not
 open, or make a click on a link start a program or open a non-Markdown file
 are security issues.
 
@@ -71,10 +71,20 @@ Only the latest release and `main` receive security fixes.
   formula at most 4000 × 1000 points. Drawn diagrams, typeset formulas and
   decoded images are cached by bytes (256 MB, 128 MB and 256 MB), the
   oldest dropped first, so a document cannot make lesewerk hold gigabytes.
-- **Local images only, after the user allows the folder.** Remote images
-  are never loaded: they would tell a server that the document was opened
-  (tracking pixels). Local images need read access the sandbox does not
-  give: the user allows a folder once in an open panel, and lesewerk keeps
+- **Images from the web only on request.** They would tell their server
+  that the document was opened (tracking pixels), so a document with such
+  images shows a bar, and they load only after "Load Images", for that
+  window. The app has no network access: the image fetcher service, with
+  the sandbox and outgoing connections and nothing else, downloads them
+  and hands the bytes back undecoded; the decoder service decodes them as
+  local ones. It fetches https only, without cookies, cache or
+  credentials, at most 20 MiB in 15 s, follows at most 5 redirects, and
+  refuses hosts on this machine or the local network by name or address
+  (`localhost`, `.local`, `.home.arpa`, private, loopback and link-local
+  addresses, short forms like `127.1` included), also as redirect
+  targets, so a document cannot make lesewerk send requests to a router.
+- **Local images after the user allows the folder.** Local images need read
+  access the sandbox does not give: the user allows a folder once in an open panel, and lesewerk keeps
   a read-only security-scoped bookmark for it. The document chooses the
   image paths, so it does not choose the folder: lesewerk never offers the
   home folder or one above it, a folder right below the root, or a hidden
@@ -119,15 +129,14 @@ Only the latest release and `main` receive security fixes.
   Sparkle's installer service. It has no network access, cannot
   write files and cannot read other files, even ones next to the document,
   unless the user allowed their folder.
-- **Updates** (Sparkle): only Sparkle's downloader service
+- **Updates** (Sparkle): Sparkle's downloader service
   (`Sparkle.framework/XPCServices/Downloader.xpc`, sandboxed,
-  `Resources/sparkle-downloader.entitlements`) may use the network; it
-  fetches the appcast of the latest release and the update. Both are signed
+  `Resources/sparkle-downloader.entitlements`) fetches the appcast of the latest release and the update. Both are signed
   with an EdDSA key whose public half is in `Info.plist`; the app refuses an
   unsigned appcast (`SURequireSignedFeed`) and checks the update before
   unpacking it (`SUVerifyUpdateBeforeExtraction`). CI checks that the app
-  has no network entitlement and the downloader exactly sandbox and
-  network client.
+  has no network entitlement and that the downloader and the image fetcher
+  have exactly sandbox and network client.
 - **Hardened Runtime and signing.** Releases are signed with a Developer
   ID and notarized; the release workflow checks that the app has no
   exception in the Hardened Runtime. Local and CI builds are signed ad hoc
@@ -153,6 +162,10 @@ Only the latest release and `main` receive security fixes.
 - SwiftMath typesets on the main thread; a document with many formulas
   near the length limit can make scrolling slow. Its fonts are drawn by
   Core Text (Apple's code).
+- A public host name that resolves to a local address (DNS rebinding) is
+  not caught by the image fetcher's host rules; the fetch still is a GET
+  of an image, from a process without files, whose answer is only shown
+  as an image.
 - Sparkle's installer (`Installer.xpc`, `Autoupdate`, `Updater.app`) runs
   outside the sandbox, as Sparkle requires to replace the app. It installs
   only an update whose EdDSA signature matches the key in the app.
