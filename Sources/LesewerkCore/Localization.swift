@@ -31,6 +31,13 @@ private let german: [String: String] = [
     "No headings": "Keine Überschriften",
     "Bigger": "Größer",
     "Check for Updates…": "Nach Updates suchen …",
+    "About lesewerk": "Über lesewerk",
+    "build %@": "Build %@",
+    "Markdown viewer for macOS with dark mode and Vim keys.": "Markdown-Betrachter für macOS mit Dark Mode und Vim-Tasten.",
+    "Released under the MIT License.": "Veröffentlicht unter der MIT-Lizenz.",
+    "Includes swift-markdownkit (Apache-2.0), SwiftMath, beautiful-mermaid-swift and Sparkle (MIT) and elk-swift (EPL-2.0).":
+        "Enthält swift-markdownkit (Apache-2.0), SwiftMath, beautiful-mermaid-swift und Sparkle (MIT) sowie elk-swift (EPL-2.0).",
+    "Third-Party Notices": "Hinweise zu Drittanbieter-Software",
     "Smaller": "Kleiner",
     "Actual Size": "Originalgröße",
     "The diagram is empty.": "Das Diagramm ist leer.",
