@@ -82,7 +82,7 @@ brew install --cask thomas-schreck/tap/lesewerk
 ```
 
 Or download the DMG from the [releases](https://github.com/thomas-schreck/lesewerk/releases)
-(see the release notes for the first start), or build it:
+(signed with a Developer ID and notarized by Apple), or build it:
 
 ```sh
 make install-app     # needs the Command Line Tools, no Xcode
