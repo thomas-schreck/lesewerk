@@ -139,9 +139,14 @@ Only the latest release and `main` receive security fixes.
 - **Updates** (Sparkle): Sparkle's downloader service
   (`Sparkle.framework/XPCServices/Downloader.xpc`, sandboxed,
   `Resources/sparkle-downloader.entitlements`) fetches the appcast of the latest release and the update. Both are signed
-  with an EdDSA key whose public half is in `Info.plist`; the app refuses an
-  unsigned appcast (`SURequireSignedFeed`) and checks the update before
-  unpacking it (`SUVerifyUpdateBeforeExtraction`). CI checks that the app
+  with an EdDSA key whose public half is in `Info.plist`. The app never
+  accepts an unsigned appcast (`SURequireSignedFeed` with
+  `SUSignedFeedFailureExpirationInterval` 0; the default accepts one after 20
+  days of failures, and then an update on its code signature alone), the
+  appcast must name this app (`SURequireFeedBundleIdentifier`; the EdDSA key
+  is shared with hexwerk and Fernwerk), updates are installed only after
+  asking, and the update is checked before it is unpacked
+  (`SUVerifyUpdateBeforeExtraction`). CI checks that the app
   has no network entitlement and that the downloader and the image fetcher
   have exactly sandbox and network client.
 - **Hardened Runtime and signing.** Releases are signed with a Developer

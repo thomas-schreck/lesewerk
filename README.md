@@ -73,6 +73,8 @@ builds made with `make app` never do.
 
 ## Install
 
+Requires macOS 26 or later on Apple silicon.
+
 With [Homebrew](https://brew.sh):
 
 ```sh
