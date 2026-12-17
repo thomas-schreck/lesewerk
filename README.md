@@ -73,7 +73,15 @@ builds made with `make app` never do.
 
 ## Install
 
-Download the DMG from the [releases](https://github.com/thomas-schreck/lesewerk/releases)
+With [Homebrew](https://brew.sh):
+
+```sh
+brew tap thomas-schreck/tap
+brew trust thomas-schreck/tap      # Homebrew asks before using third-party taps
+brew install --cask thomas-schreck/tap/lesewerk
+```
+
+Or download the DMG from the [releases](https://github.com/thomas-schreck/lesewerk/releases)
 (see the release notes for the first start), or build it:
 
 ```sh
