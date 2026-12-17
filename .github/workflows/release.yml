@@ -107,12 +107,20 @@ jobs:
           cd dist && shasum -a 256 "lesewerk-$v.spdx.json" >> SHA256SUMS && cat SHA256SUMS
 
       - name: Build provenance
+        id: provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
             dist/lesewerk-*.dmg
             dist/lesewerk-*.zip
             dist/lesewerk-*.spdx.json
+
+      # The same provenance as a release asset: Scorecard and verifiers
+      # without GitHub's attestation API look for it there.
+      - name: Provenance asset
+        env:
+          BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
+        run: cp "$BUNDLE" "dist/lesewerk-${GITHUB_REF_NAME#v}.intoto.jsonl"
 
       - name: SBOM attestation
         uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
@@ -134,6 +142,7 @@ jobs:
 
           Verify that a download was built by this repository's release workflow:
           \`gh attestation verify lesewerk-$v.dmg -R thomas-schreck/lesewerk\`
+          or with the attached bundle **lesewerk-$v.intoto.jsonl**: \`gh attestation verify lesewerk-$v.dmg -R thomas-schreck/lesewerk --bundle lesewerk-$v.intoto.jsonl\`
 
           ## First start
           lesewerk is ad-hoc signed, not notarized. macOS blocks the first start of a downloaded copy:
@@ -152,7 +161,7 @@ jobs:
           v="${GITHUB_REF_NAME#v}"
           gh release create "$GITHUB_REF_NAME" $pre --verify-tag \
             --title "lesewerk $v" --notes-file notes.md --generate-notes \
-            "dist/lesewerk-$v.dmg" "dist/lesewerk-$v.zip" "dist/lesewerk-$v.spdx.json" dist/SHA256SUMS \
+            "dist/lesewerk-$v.dmg" "dist/lesewerk-$v.zip" "dist/lesewerk-$v.spdx.json" "dist/lesewerk-$v.intoto.jsonl" dist/SHA256SUMS \
             dist/appcast.xml
 
       # Pre-releases stay out of the tap.
