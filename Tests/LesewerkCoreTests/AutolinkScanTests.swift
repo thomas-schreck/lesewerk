@@ -34,7 +34,9 @@ import Testing
         let source = (unit == ")" ? "http://x/" : "") + String(repeating: unit, count: (256 << 10) / unit.utf8.count)
         let start = Date()
         _ = MarkdownDocument.parse(source)
-        if Self.checkTime { #expect(Date().timeIntervalSince(start) < 5) }
+        // Linear takes well under a second; the old pattern took 68 s. 30 s
+        // leaves room for a busy CI runner (6.1 s seen in a debug build).
+        if Self.checkTime { #expect(Date().timeIntervalSince(start) < 30) }
     }
 
     @Test func addressesAndURLsAsBefore() {
