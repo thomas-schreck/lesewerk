@@ -135,10 +135,7 @@ jobs:
           Verify that a download was built by this repository's release workflow:
           \`gh attestation verify lesewerk-$v.dmg -R thomas-schreck/lesewerk\`
 
-          ## First start
-          lesewerk is ad-hoc signed, not notarized. macOS blocks the first start of a downloaded copy:
-          open it once, then allow it under *System Settings → Privacy & Security → Open Anyway*.
-          Alternatively: \`xattr -dr com.apple.quarantine /Applications/lesewerk.app\`.
+          The app and the DMG are signed with the Developer ID of Thomas Schreck (BZ2FAUGS9B) and notarized by Apple.
 
           Third-party licenses are in \`THIRD_PARTY_NOTICES.md\` (in the app under Contents/Resources).
           NOTES
