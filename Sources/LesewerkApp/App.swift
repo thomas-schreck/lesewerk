@@ -47,6 +47,7 @@ struct LesewerkApp: App {
             Viewer(data: file.document.data, oversize: file.document.oversize, fileURL: file.fileURL)
         }
         .commands {
+            AboutCommands()
             UpdateCommands()
             TextSizeCommands()
             ImageFolderCommands()
