@@ -1,5 +1,5 @@
 {
-  "originHash" : "46d77955332e8ba8343d91fd2b71d564ba09b98d78e64fa0176eb936a29c9beb",
+  "originHash" : "f80db8a07578cbc49f6dcf51138bcad45f454c69f1e2020311e6066d3e313b5f",
   "pins" : [
     {
       "identity" : "beautiful-mermaid-swift",
@@ -33,8 +33,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/mgriebling/SwiftMath",
       "state" : {
-        "revision" : "cd11ac420d1f064cea4b76378c82a9733d830da0",
-        "version" : "1.8.0"
+        "revision" : "404bdc709e43d0940e27969db0d98adc6ff39c4b",
+        "version" : "1.8.1"
       }
     }
   ],

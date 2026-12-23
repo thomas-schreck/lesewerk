@@ -27,7 +27,7 @@ let package = Package(
     dependencies: [
         // Typesets TeX formulas natively (no WebView, no JavaScript). Pinned:
         // Dependabot proposes updates.
-        .package(url: "https://github.com/mgriebling/SwiftMath", exact: "1.8.0"),
+        .package(url: "https://github.com/mgriebling/SwiftMath", exact: "1.8.1"),
         // Draws Mermaid diagrams natively (no WebView, no JavaScript); its
         // layout comes from elk-swift, pinned through Package.resolved.
         .package(url: "https://github.com/lukilabs/beautiful-mermaid-swift", exact: "1.0.4"),
