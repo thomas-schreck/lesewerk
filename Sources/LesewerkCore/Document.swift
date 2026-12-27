@@ -82,6 +82,8 @@ public indirect enum Node: Sendable, Equatable {
     case math(String)
     /// A Mermaid diagram (a "mermaid" code block within the size limits).
     case diagram(String)
+    /// Lines of a file that is not Markdown, as written (see PlainFile.swift).
+    case plain(String)
 }
 
 public enum AlertKind: String, Sendable, Equatable, CaseIterable {

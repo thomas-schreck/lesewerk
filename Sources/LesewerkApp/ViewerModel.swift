@@ -42,6 +42,7 @@ final class ViewerModel: ObservableObject {
     @Published var remoteImages = RemoteImages.none
 
     let fileURL: URL?
+    private let isMarkdown: Bool
     var keys = KeyInterpreter()
     private var anchors: [String: Int] = [:]
     private var offset: CGFloat = 0
@@ -51,7 +52,8 @@ final class ViewerModel: ObservableObject {
 
     private var watcher: FileWatcher?
 
-    init(data: Data, oversize: Int?, fileURL: URL?) {
+    init(data: Data, isMarkdown: Bool, oversize: Int?, fileURL: URL?) {
+        self.isMarkdown = isMarkdown
         self.fileURL = fileURL
         if let oversize {
             showTooLarge(oversize)
@@ -68,8 +70,11 @@ final class ViewerModel: ObservableObject {
     }
 
     private func load(_ data: Data) async {
+        let isMarkdown = isMarkdown
         let result = await Task.detached(priority: .userInitiated) { () -> Result<MarkdownDocument, MarkdownDocument.LoadError> in
-            Result { () throws(MarkdownDocument.LoadError) -> MarkdownDocument in try MarkdownDocument.load(data) }
+            Result { () throws(MarkdownDocument.LoadError) -> MarkdownDocument in
+                isMarkdown ? try MarkdownDocument.load(data) : try MarkdownDocument.loadPlain(data)
+            }
         }.value
         switch result {
         case .success(let document):

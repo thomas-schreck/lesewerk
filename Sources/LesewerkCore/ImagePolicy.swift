@@ -98,7 +98,7 @@ public enum ImagePolicy {
                     defs.forEach {
                         visit($0.term); visit($0.descriptions)
                     }
-                case .code, .html, .rule, .math, .diagram: break
+                case .code, .html, .rule, .math, .diagram, .plain: break
                 }
             }
         }

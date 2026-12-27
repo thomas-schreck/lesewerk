@@ -8,8 +8,8 @@ struct Viewer: View {
     @FocusState private var searchFocused: Bool
     @AppStorage(TextScale.key) private var textScale = 1.0
 
-    init(data: Data, oversize: Int?, fileURL: URL?) {
-        _model = StateObject(wrappedValue: ViewerModel(data: data, oversize: oversize, fileURL: fileURL))
+    init(data: Data, isMarkdown: Bool, oversize: Int?, fileURL: URL?) {
+        _model = StateObject(wrappedValue: ViewerModel(data: data, isMarkdown: isMarkdown, oversize: oversize, fileURL: fileURL))
     }
 
     var body: some View {
@@ -99,7 +99,7 @@ struct Viewer: View {
             if let model, overflow > model.widestOverflow { model.widestOverflow = overflow }
         }
         return ScrollView {
-            LazyVStack(alignment: .leading, spacing: 14) {
+            LazyVStack(alignment: .leading, spacing: document.isPlain ? 0 : 14) {
                 ForEach(document.blocks.indices, id: \.self) { index in
                     NodeView(node: document.blocks[index], ctx: ctx)
                         .id(index)
