@@ -15,10 +15,16 @@ struct MarkdownFile: FileDocument {
     static var readableContentTypes: [UTType] { [.markdown, .plainText] }
 
     let data: Data
+    /// False for text files, which are shown as written.
+    let isMarkdown: Bool
     /// The size of a file over MarkdownDocument.maxBytes, which is not read.
     let oversize: Int?
 
     init(configuration: ReadConfiguration) throws {
+        // The extension too: another app may declare its own type for ".md".
+        isMarkdown =
+            configuration.contentType.conforms(to: .markdown)
+            || MarkdownDocument.isMarkdown(pathExtension: ((configuration.file.filename ?? "") as NSString).pathExtension)
         // The size first: a huge file is not read into memory just to be refused.
         let size = (configuration.file.fileAttributes[FileAttributeKey.size.rawValue] as? NSNumber)?.intValue ?? 0
         if size > MarkdownDocument.maxBytes {
@@ -44,7 +50,9 @@ struct LesewerkApp: App {
 
     var body: some Scene {
         DocumentGroup(viewing: MarkdownFile.self) { file in
-            Viewer(data: file.document.data, oversize: file.document.oversize, fileURL: file.fileURL)
+            Viewer(
+                data: file.document.data, isMarkdown: file.document.isMarkdown, oversize: file.document.oversize,
+                fileURL: file.fileURL)
         }
         .commands {
             AboutCommands()

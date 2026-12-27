@@ -55,6 +55,12 @@ public struct NodeView: View {
             .sideways(ctx)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color.secondary.opacity(0.1), in: RoundedRectangle(cornerRadius: 6))
+        case .plain(let text):
+            // Monospaced for aligned columns, wrapped for prose; the full
+            // width keeps blocks of short lines selectable to the right.
+            SwiftUI.Text(ctx.highlighted(AttributedString(text)))
+                .font(.system(size: ctx.size(13), design: .monospaced))
+                .frame(maxWidth: .infinity, alignment: .leading)
         case .math(let tex):
             MathBlockView(tex: tex, ctx: ctx)
         case .diagram(let source):
