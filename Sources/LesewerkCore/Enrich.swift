@@ -7,6 +7,11 @@ final class InlineEnricher {
     private let footnoteLabels: [String: String]
     /// Lowercased labels in order of first reference; the index + 1 is the number.
     private(set) var referenced: [String] = []
+    /// The numbers of the labels in `referenced`; searching that list for
+    /// every reference took quadratic time.
+    private var numbers: [String: Int] = [:]
+    /// Formulas so far in the current top-level block.
+    private var formulas = 0
 
     init(footnoteLabels: [String]) {
         var map: [String: String] = [:]
@@ -15,6 +20,21 @@ final class InlineEnricher {
     }
 
     func label(_ lowercased: String) -> String? { footnoteLabels[lowercased] }
+
+    func startTopLevelBlock() { formulas = 0 }
+
+    func enrichTopLevel(_ nodes: [Node]) -> [Node] {
+        nodes.map { node -> Node in
+            startTopLevelBlock()
+            return enrich(node)
+        }
+    }
+
+    /// Counts a formula; false past the limit, then it is shown as source.
+    private func mayTypeset() -> Bool {
+        formulas += 1
+        return formulas <= MarkdownDocument.maxBlockFormulas
+    }
 
     func enrich(_ inline: Inline, inLink: Bool = false) -> Inline {
         var out: Inline = []
@@ -26,6 +46,7 @@ final class InlineEnricher {
             case .strikethrough(let i): out.append(.strikethrough(enrich(i, inLink: inLink)))
             case .underline(let i): out.append(.underline(enrich(i, inLink: inLink)))
             case .link(let i, let destination): out.append(.link(enrich(i, inLink: true), destination: destination))
+            case .math(let tex, let display) where !mayTypeset(): out.append(.code(display ? "$$\(tex)$$" : "$\(tex)$"))
             default: out.append(span)
             }
         }
@@ -50,7 +71,8 @@ final class InlineEnricher {
             .definitions(defs.map { Definition(term: enrich($0.term), descriptions: enrich($0.descriptions)) })
         case .footnotes(let notes):
             .footnotes(notes.map { Footnote(number: $0.number, label: $0.label, blocks: enrich($0.blocks)) })
-        case .code, .html, .rule, .math, .diagram, .plain: node
+        case .math(let tex): mayTypeset() ? node : .code(language: "math", text: tex)
+        case .code, .html, .rule, .diagram, .plain: node
         }
     }
 
@@ -97,8 +119,9 @@ final class InlineEnricher {
                 let key = ns.substring(with: footnote).lowercased()
                 guard let label = footnoteLabels[key] else { continue }
                 plain(m.location)
-                if !referenced.contains(key) { referenced.append(key) }
-                out.append(.footnote(number: referenced.firstIndex(of: key)! + 1, label: label))
+                let number = numbers[key] ?? (referenced.count + 1)
+                if numbers.updateValue(number, forKey: key) == nil { referenced.append(key) }
+                out.append(.footnote(number: number, label: label))
                 last = cursor
                 continue
             }

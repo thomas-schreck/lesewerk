@@ -44,8 +44,7 @@ public enum ImageDecoder {
             let width = properties[kCGImagePropertyPixelWidth] as? Int,
             let height = properties[kCGImagePropertyPixelHeight] as? Int, width > 0, height > 0
         else { return .failure(.unreadable) }
-        let (pixels, overflow) = width.multipliedReportingOverflow(by: height)
-        guard !overflow, pixels <= ImagePolicy.maxPixels else { return .failure(.tooLarge) }
+        guard ImagePolicy.allowsPixels(width: width, height: height) else { return .failure(.tooLarge) }
         let thumbnail =
             [
                 kCGImageSourceCreateThumbnailFromImageAlways: true,

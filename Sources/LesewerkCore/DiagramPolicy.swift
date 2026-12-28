@@ -10,7 +10,9 @@ public enum DiagramPolicy {
         let lines = source.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
         if lines.contains(where: { $0.lowercased().hasPrefix("xychart") }), !hasSafeNumbers(source) { return false }
         var edges = 0
-        for line in lines {
+        // Lines as the library splits them: other line separators (U+2028)
+        // are white space to it, between the nodes of one group.
+        for line in source.utf8.split(separator: UInt8(ascii: "\n")) {
             edges += edgeBound(line)
             if edges > maxEdges { return false }
         }
@@ -32,19 +34,23 @@ public enum DiagramPolicy {
 
     /// At least the number of edges in a line: each run of two or more of
     /// "-", "=" and "." may be an arrow; with "&", every node of one group is
-    /// connected to every node of the next.
-    private static func edgeBound(_ line: String) -> Int {
+    /// connected to every node of the next. "-" is also a node name, so
+    /// "===-===-===" has an arrow at every "=" after a "-".
+    private static func edgeBound(_ line: Substring.UTF8View) -> Int {
         var arrows = 0
+        var previous: UInt8 = 0
         var run = 0
         var ampersands = 0
-        for c in line.utf8 {
+        for c in line {
             if c == UInt8(ascii: "-") || c == UInt8(ascii: "=") || c == UInt8(ascii: ".") {
                 run += 1
-                if run == 2 { arrows += 1 }
+                let afterNode = c == UInt8(ascii: "=") && previous == UInt8(ascii: "-")
+                if run == 2 || (run > 2 && afterNode) { arrows += 1 }
             } else {
                 run = 0
                 if c == UInt8(ascii: "&") { ampersands += 1 }
             }
+            previous = c
         }
         guard ampersands > 0, arrows > 0 else { return arrows }
         let nodes = ampersands + arrows + 1

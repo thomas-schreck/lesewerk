@@ -49,6 +49,7 @@ final class ViewerModel: ObservableObject {
     private var viewport: CGFloat = 600
     private var contentHeight: CGFloat = 0
     private var noticeTask: Task<Void, Never>?
+    private var folderTask: Task<Void, Never>?
 
     private var watcher: FileWatcher?
 
@@ -80,7 +81,7 @@ final class ViewerModel: ObservableObject {
         case .success(let document):
             anchors = headingAnchors(in: document)
             content = .document(document)
-            imageFolder = folderToAsk(for: document)
+            offerImageFolder(for: document)
             if remoteImages == .none || remoteImages == .offered {
                 remoteImages = ImagePolicy.remoteImages(in: document, base: fileURL).isEmpty ? .none : .offered
             }
@@ -138,22 +139,40 @@ final class ViewerModel: ObservableObject {
         }
     }
 
-    /// The folder to offer when some local images cannot be read yet; see
-    /// ImagePolicy.folderToOffer for which folders are never offered.
-    private func folderToAsk(for document: MarkdownDocument) -> URL? {
-        guard let fileURL else { return nil }
-        let images = ImagePolicy.localImages(in: document, base: fileURL)
-        let unreadable = images.filter { url in
-            FolderAccess.shared.open(for: url)
-            return !FileManager.default.isReadableFile(atPath: url.path)
+    /// At most this many image folders are opened to find the one to offer.
+    /// (An image in another one still opens its folder when it is shown.)
+    private nonisolated static let maxImageFolders = 1000
+
+    /// Finds the folder to offer when some local images cannot be read yet;
+    /// see ImagePolicy.folderToOffer for which folders are never offered. A
+    /// document may name any number of images, so the files are looked at
+    /// off the main thread.
+    private func offerImageFolder(for document: MarkdownDocument) {
+        folderTask?.cancel()
+        guard let fileURL else { return }
+        folderTask = Task {
+            // One image of each folder is enough to open the folder.
+            let (images, samples) = await Task.detached(priority: .userInitiated) { () -> ([URL], [URL]) in
+                let images = ImagePolicy.localImages(in: document, base: fileURL)
+                var folders = Set<String>()
+                let samples = images.filter { folders.insert($0.deletingLastPathComponent().path).inserted }
+                return (images, Array(samples.prefix(Self.maxImageFolders)))
+            }.value
+            guard !Task.isCancelled else { return }
+            for url in samples { FolderAccess.shared.open(for: url) }
+            let folder = await Task.detached(priority: .userInitiated) { () -> URL? in
+                let unreadable = images.filter { !FileManager.default.isReadableFile(atPath: $0.path) }
+                return ImagePolicy.folderToOffer(document: fileURL, unreadable: unreadable, home: FolderAccess.home)
+            }.value
+            if !Task.isCancelled { imageFolder = folder }
         }
-        return ImagePolicy.folderToOffer(document: fileURL, unreadable: unreadable, home: FolderAccess.home)
     }
 
     func allowImageFolder() {
         guard let folder = imageFolder else { return }
         Task {
             guard await FolderAccess.shared.ask(suggesting: folder) else { return }
+            folderTask?.cancel()
             await ImageLoader.shared.forget()
             imageFolder = nil
             imageEpoch += 1

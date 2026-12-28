@@ -58,13 +58,13 @@ import Testing
         let source =
             String(repeating: "|a", count: columns) + "|\n" + String(repeating: "|-", count: columns) + "|\n"
             + String(repeating: "|x\n", count: columns)
-        let doc = timed { MarkdownDocument.parse(source) }
-        guard case .table(let table)? = doc.blocks.first else {
+        let parsed = timed { MathMarkdownParser.standard.parse(source) }
+        guard case .document(let blocks) = parsed, case .table(_, _, let rows)? = blocks.first else {
             Issue.record("expected a table")
             return
         }
-        #expect(!table.rows.isEmpty)
-        #expect(table.rows.count * columns <= TableParser.maxPaddedCells + 2 * columns)
+        #expect(!rows.isEmpty)
+        #expect(rows.count * columns <= TableParser.maxPaddedCells + 2 * columns)
     }
 
     @Test func manyUnmatchedDelimiters() {
@@ -96,9 +96,16 @@ import Testing
 
     @Test func hugeTable() {
         let header = "|" + String(repeating: " a |", count: 1_000) + "\n|" + String(repeating: "---|", count: 1_000) + "\n"
-        let doc = timed { MarkdownDocument.parse(header + String(repeating: "| x |\n", count: 1_000)) }
-        guard case .table(let t) = doc.blocks[0] else { Issue.record("no table"); return }
-        #expect(t.rows.allSatisfy { $0.count == 1_000 })
+        let source = header + String(repeating: "| x |\n", count: 1_000)
+        let parsed = timed { MathMarkdownParser.standard.parse(source) }
+        guard case .document(let blocks) = parsed, case .table(_, _, let rows)? = blocks.first else {
+            Issue.record("no table")
+            return
+        }
+        #expect(rows.allSatisfy { $0.count == 1_000 })
+        // 100,000 cells are too many views; the document shows the text.
+        let doc = timed { MarkdownDocument.parse(source) }
+        #expect(!doc.blocks.contains { if case .table = $0 { true } else { false } })
     }
 
     @discardableResult

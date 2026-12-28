@@ -8,9 +8,8 @@ struct Preprocessed {
 }
 
 func preprocess(_ source: String) -> Preprocessed {
-    var lines = source.split(separator: "\n", omittingEmptySubsequences: false).map { line -> Substring in
-        line.hasSuffix("\r") ? line.dropLast() : line
-    }
+    // "\r\n" is a single Character, so splitting at "\n" does not find it.
+    var lines = source.split(omittingEmptySubsequences: false) { $0 == "\n" || $0 == "\r\n" }
     lines = droppingFrontMatter(lines)
 
     var kept: [Substring] = []

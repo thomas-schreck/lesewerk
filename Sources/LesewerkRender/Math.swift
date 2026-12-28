@@ -51,10 +51,10 @@ extension RenderContext {
         guard inline.contains(where: { if case .math = $0 { true } else { false } }) else {
             return SwiftUI.Text(attributed(inline))
         }
-        var out = SwiftUI.Text("")
+        var parts: [SwiftUI.Text] = []
         var run: Inline = []
         func flush() {
-            if !run.isEmpty { out = SwiftUI.Text("\(out)\(SwiftUI.Text(attributed(run)))") }
+            if !run.isEmpty { parts.append(SwiftUI.Text(attributed(run))) }
             run = []
         }
         for span in inline {
@@ -64,14 +64,22 @@ extension RenderContext {
             }
             flush()
             if let math = MathRenderer.render(tex, size: size, display: display) {
-                let image = SwiftUI.Text(Image(nsImage: math.image).renderingMode(.template)).baselineOffset(-math.descent)
-                out = SwiftUI.Text("\(out)\(image)")
+                parts.append(SwiftUI.Text(Image(nsImage: math.image).renderingMode(.template)).baselineOffset(-math.descent))
             } else {
                 run.append(.code(display ? "$$\(tex)$$" : "$\(tex)$"))
             }
         }
         flush()
-        return out
+        // Joined in pairs, not one after the other: every join nests the
+        // texts one level deeper, and SwiftUI resolves them recursively.
+        while parts.count > 1 {
+            var joined: [SwiftUI.Text] = []
+            for i in stride(from: 0, to: parts.count, by: 2) {
+                joined.append(i + 1 < parts.count ? SwiftUI.Text("\(parts[i])\(parts[i + 1])") : parts[i])
+            }
+            parts = joined
+        }
+        return parts.first ?? SwiftUI.Text("")
     }
 }
 

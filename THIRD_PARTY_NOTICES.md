@@ -217,10 +217,10 @@ Copyright © 2019-2021 Google LLC and © 2026 Matthias Zenger. Licensed under th
    limitations under the License.
 ```
 
-## SwiftMath 1.8.0
+## SwiftMath 1.8.1
 
 Formulas are typeset by [SwiftMath](https://github.com/mgriebling/SwiftMath)
-(tag 1.8.0, pinned in `Package.resolved`), linked unchanged. Licensed under
+(tag 1.8.1, pinned in `Package.resolved`), linked unchanged. Licensed under
 the MIT License:
 
 ```

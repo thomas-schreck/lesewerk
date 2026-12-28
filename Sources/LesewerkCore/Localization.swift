@@ -43,6 +43,9 @@ private let german: [String: String] = [
     "The diagram is empty.": "Das Diagramm ist leer.",
     "The diagram could not be drawn: %@": "Das Diagramm konnte nicht gezeichnet werden: %@",
     "The diagram is too large to draw.": "Das Diagramm ist zu groß zum Zeichnen.",
+    "Too many large diagrams are open to draw this one.": "Es sind zu viele große Diagramme offen, um dieses zu zeichnen.",
+    "This part is too large to show formatted. Its text follows.":
+        "Dieser Teil ist zu groß für die formatierte Anzeige. Sein Text folgt.",
     "Remote image not loaded: %@": "Bild aus dem Netz nicht geladen: %@",
     "This document has images from the web. Loading them tells their servers that you opened it.":
         "Dieses Dokument enthält Bilder aus dem Netz. Wer sie lädt, verrät deren Servern, dass das Dokument geöffnet wurde.",

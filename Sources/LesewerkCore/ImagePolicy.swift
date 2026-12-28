@@ -34,6 +34,12 @@ public enum ImagePolicy {
     /// Larger images are decoded scaled down to this many pixels per side.
     public static let maxDecodedSide = 4096
 
+    /// Also false if width times height overflows.
+    public static func allowsPixels(width: Int, height: Int) -> Bool {
+        let (pixels, overflow) = width.multipliedReportingOverflow(by: height)
+        return width > 0 && height > 0 && !overflow && pixels <= maxPixels
+    }
+
     /// `base` is the URL of the document the image is in.
     public static func source(of destination: String?, base: URL?) -> ImageSource {
         let trimmed = (destination ?? "").trimmingCharacters(in: .whitespaces)
