@@ -1,5 +1,5 @@
 {
-  "originHash" : "f80db8a07578cbc49f6dcf51138bcad45f454c69f1e2020311e6066d3e313b5f",
+  "originHash" : "1697053fd95d853bd122e7d2906138710044b16fb72a9941b6d145ade9030e16",
   "pins" : [
     {
       "identity" : "beautiful-mermaid-swift",
@@ -24,8 +24,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/sparkle-project/Sparkle",
       "state" : {
-        "revision" : "bef2743ccad93e1c04e70c44cd80252d90d2637f",
-        "version" : "2.11.0"
+        "revision" : "7653e0fd5fedeac1951de8059ca891396f8b808c",
+        "version" : "2.11.1"
       }
     },
     {
