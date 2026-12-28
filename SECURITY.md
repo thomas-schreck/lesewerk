@@ -64,6 +64,9 @@ Only the latest release and `main` receive security fixes.
   steeply with the number of edges (a dense diagram at the limit takes
   about 1 s, one with 1600 edges more than 2 minutes), so diagrams are drawn
   off the main thread, one at a time; the window never waits for them.
+  Sources that may have more than 600 edges (`a & b --> c & d` puts many in
+  one line) and XY charts with extreme or nearly equal numbers, for which
+  the library never finishes, are shown as source, too.
   Deep subgraph nesting, cycles, very long labels and garbage input were
   tried without a crash. Both packages are pinned in `Package.resolved`.
 - **Bounded memory for rendered images.** A diagram has at most 32

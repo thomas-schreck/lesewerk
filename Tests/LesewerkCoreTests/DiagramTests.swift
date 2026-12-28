@@ -26,6 +26,38 @@ import Testing
         }
     }
 
+    /// The library never finishes the y axis of the first ones.
+    @Test(arguments: [
+        "y-axis 1 --> 1.0000000000000002", "y-axis \"t\" 100000000000000000 --> 100000000000000016",
+        "line [1, 1.0000000000000002]", "bar [1e300, 2]", "bar [inf, 1]", "line [nan]",
+    ])
+    func chartWithUnsafeNumbersStaysCode(line: String) {
+        #expect(!DiagramPolicy.isDrawable("xychart-beta\n  \(line)"))
+        let doc = MarkdownDocument.parse("```mermaid\nxychart-beta\n  \(line)\n```\n")
+        #expect(doc.blocks == [.code(language: "mermaid", text: "xychart-beta\n  \(line)")])
+    }
+
+    @Test func ordinaryChartsAreDrawn() {
+        let chart = """
+            xychart-beta
+              title "Sales 2026"
+              x-axis [jan, feb, mar]
+              y-axis "EUR" -10.5 --> 11000
+              bar [5000, 6000.25, 5000]
+              line [0.001, 0.002, 3]
+            """
+        #expect(DiagramPolicy.isDrawable(chart))
+    }
+
+    @Test func manyEdgesInFewLinesStayCode() {
+        let group = (0 ..< 40).map { "n\($0)" }.joined(separator: " & ")
+        #expect(!DiagramPolicy.isDrawable("graph TD\n\(group) --> \(group)"))
+        #expect(!DiagramPolicy.isDrawable("graph TD\n" + String(repeating: "a --> ", count: 1000) + "a"))
+        #expect(DiagramPolicy.isDrawable("graph TD\na & b --> c & d\nd -- R & D --> e"))
+        let labelled = String(repeating: "a -- text --> b\n", count: MarkdownDocument.maxDiagramLines - 1)
+        #expect(DiagramPolicy.isDrawable("graph TD\n" + labelled))
+    }
+
     @Test func searchFindsDiagramSource() {
         let doc = MarkdownDocument.parse("intro\n\n```mermaid\ngraph TD\n  Parser --> View\n```\n")
         #expect(matchingBlocks(in: doc, query: "parser") == [1])

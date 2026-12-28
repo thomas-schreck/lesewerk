@@ -79,7 +79,9 @@ jobs:
           app=dist/lesewerk.app
           codesign --verify --strict --deep "$app"
           codesign -dv "$app" 2>&1 | grep -q 'TeamIdentifier=BZ2FAUGS9B'
-          ! codesign -d --entitlements - "$app" | grep -q disable-library-validation
+          # Not "! … | grep": bash -e ignores a failing "!" command.
+          ents=$(codesign -d --entitlements - --xml "$app")
+          case "$ents" in *disable-library-validation*) echo "library validation is off"; exit 1 ;; esac
           xcrun stapler validate "$app"
           spctl --assess --type execute "$app"
           test "$(/usr/libexec/PlistBuddy -c 'Print LesewerkUpdates' "$app/Contents/Info.plist")" = true

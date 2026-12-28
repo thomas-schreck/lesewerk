@@ -25,6 +25,10 @@ import Foundation
 ///
 open class TableParser: RestorableBlockParser {
 
+  /// A table ends once this many missing cells were added: with a wide header, rows of two bytes
+  /// would otherwise take gigabytes. (cmark-gfm has such a limit, too.)
+  public static let maxPaddedCells = 100_000
+
   /// Parses a table. It only tries to parse the lines if the current line contains a `|` which
   /// is not escaped by a backslash.
   open override func parse() -> ParseResult {
@@ -82,7 +86,8 @@ open class TableParser: RestorableBlockParser {
     }
     self.readNextLine()
     var rows = Rows()
-    while !self.finished && !self.lineLeavesContainer && !self.startsOtherBlock(),
+    var padded = 0
+    while padded <= Self.maxPaddedCells && !self.finished && !self.lineLeavesContainer && !self.startsOtherBlock(),
           let r = self.parseRow() {
       var row = r
       // Remove cells if parsed row has too many
@@ -90,6 +95,7 @@ open class TableParser: RestorableBlockParser {
         row.removeLast(row.count - header.count)
       // Append cells if parsed row has too few
       } else if row.count < header.count {
+        padded += header.count - row.count
         for _ in row.count..<header.count {
           row.append(Text())
         }

@@ -126,7 +126,9 @@ struct Viewer: View {
                 if url.scheme == RenderContext.confirmScheme {
                     model.confirmAndOpen(url)
                 } else {
-                    model.open(url.absoluteString.removingPercentEncoding ?? url.absoluteString)
+                    // Not decoded: LinkPolicy checked the link as written, and
+                    // "%2F" or "%40" decoded can name another host.
+                    model.open(url.absoluteString)
                 }
                 return .handled
             })
