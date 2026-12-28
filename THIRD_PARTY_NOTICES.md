@@ -295,10 +295,10 @@ is not a modification of it and stays under the MIT License. The source code
 of elk-swift is available at https://github.com/lukilabs/elk-swift, tag 1.0.2;
 the license text is in its `LICENSE` file there.
 
-## Sparkle 2.11.0
+## Sparkle 2.11.1
 
 Updates come from [Sparkle](https://github.com/sparkle-project/Sparkle)
-(version 2.11.0, pinned in `Package.resolved`); `Sparkle.framework` with its
+(version 2.11.1, pinned in `Package.resolved`); `Sparkle.framework` with its
 XPC services is embedded unchanged in the app (re-signed). Licensed under the
 MIT License; the parts it includes from bsdiff, sais-lite, Ed25519 and Mark
 Hamlin's signature verifier keep their own licenses, all listed in Sparkle's

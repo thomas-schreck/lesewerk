@@ -33,7 +33,7 @@ let package = Package(
         .package(url: "https://github.com/lukilabs/beautiful-mermaid-swift", exact: "1.0.4"),
         // Updates: checks the appcast, downloads, verifies and installs
         // through its own XPC services. Pinned like the others.
-        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.11.0"),
+        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.11.1"),
     ],
     targets: [
         // The parser of objecthub/swift-markdownkit, vendored without its
