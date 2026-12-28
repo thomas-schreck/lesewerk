@@ -34,6 +34,17 @@ import Testing
         }
     }
 
+    /// The decoder service's answer is not trusted; a size that overflows
+    /// once passed as small.
+    @Test func pixelLimit() {
+        #expect(ImagePolicy.allowsPixels(width: 10_000, height: 5_000))
+        #expect(!ImagePolicy.allowsPixels(width: 10_000, height: 5_001))
+        #expect(!ImagePolicy.allowsPixels(width: 1 << 32, height: 1 << 32))
+        #expect(!ImagePolicy.allowsPixels(width: .max, height: 2))
+        #expect(!ImagePolicy.allowsPixels(width: -1, height: -1))
+        #expect(!ImagePolicy.allowsPixels(width: 0, height: 5))
+    }
+
     @Test func localImagesOfADocument() {
         let doc = MarkdownDocument.parse(
             "![a](a.png) ![r](https://x.org/r.png)\n\n> - *![b](sub/b.png)*\n\n| ![a again](a.png) |\n|---|\n\n`![c](c.png)`\n")

@@ -1,3 +1,4 @@
+import Foundation
 import LesewerkCore
 import Testing
 
@@ -6,6 +7,20 @@ import Testing
     @Test func frontMatterIsHidden() {
         let doc = MarkdownDocument.parse("---\ntitle: Notes\ntags: [a, b]\n---\n\n# Heading\n")
         #expect(doc.blocks == [.heading(level: 1, [.text("Heading")])])
+    }
+
+    /// "\r\n" is one Character in Swift; front matter and footnotes of files
+    /// from Windows were not found.
+    @Test func windowsLineEnds() {
+        let source = "---\ntitle: Notes\n---\n\nText[^1]\n\n[^1]: Note\n    more\n\n```\na\nb\n```\n"
+        let doc = MarkdownDocument.parse(source.replacingOccurrences(of: "\n", with: "\r\n"))
+        #expect(
+            Array(doc.blocks.dropLast()) == [
+                .paragraph([.text("Text"), .footnote(number: 1, label: "1")]), .code(language: nil, text: "a\nb"),
+            ])
+        guard case .footnotes(let notes)? = doc.blocks.last else { Issue.record("no footnotes"); return }
+        #expect(notes.map(\.blocks) == [[.paragraph([.text("Note more")])]])
+        #expect(doc == MarkdownDocument.parse(source))
     }
 
     @Test func leadingRuleIsNotFrontMatter() {

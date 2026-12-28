@@ -51,11 +51,16 @@ Only the latest release and `main` receive security fixes.
   change on disk. Parsing runs off the main thread; while a document is
   parsed after a change, further changes lead to one more parse, not one
   each.
+- **Views per block.** Top-level blocks are drawn as they scroll into view,
+  but each one as a whole. A block with more than 20,000 parts (blocks, list
+  items, table cells, images) is shown as plain text in small blocks, below
+  a note that says so.
 - **Formulas.** TeX between `$` is parsed by the vendored upstream math
   parser and typeset by SwiftMath into images. Formulas longer than 1000
   characters, those SwiftMath rejects and results larger than 4000 points
-  are shown as source. At that length the slowest input found (330 nested
-  roots) takes about 0.07 s; deep nesting of braces, fractions, roots,
+  are shown as source, and so are those after the first 1000 of a top-level
+  block (all footnotes count as one). At 1000 characters the slowest input
+  found (330 nested roots) takes about 0.07 s; deep nesting of braces, fractions, roots,
   `\left`/`\right` and exponents does not crash it. SwiftMath is pinned
   in `Package.resolved`; Dependabot proposes updates as pull requests.
 - **Diagrams.** `mermaid` code blocks of at most 300 lines and 20,000
@@ -73,7 +78,9 @@ Only the latest release and `main` receive security fixes.
   megapixels (drawn at 1x instead of 2x when larger, refused beyond); a
   formula at most 4000 × 1000 points. Drawn diagrams, typeset formulas and
   decoded images are cached by bytes (256 MB, 128 MB and 256 MB), the
-  oldest dropped first, so a document cannot make lesewerk hold gigabytes.
+  oldest dropped first. A view keeps its image when the cache drops it;
+  for diagrams, views and cache together hold at most 1 GB, and further
+  diagrams are shown as source with the reason.
 - **Quick Look preview.** Pressing space in the Finder shows a Markdown
   file through an app extension in its own sandboxed process
   (`LesewerkQuickLook.appex`, `Resources/quicklook.entitlements`: the
@@ -177,6 +184,9 @@ Only the latest release and `main` receive security fixes.
 - SwiftMath typesets on the main thread; a document with many formulas
   near the length limit can make scrolling slow. Its fonts are drawn by
   Core Text (Apple's code).
+- Views keep local and web images (at most 64 MB each) and typeset formulas
+  that the cache has dropped, without a common limit: a document with
+  dozens of large photos in an allowed folder can take gigabytes.
 - A public host name that resolves to a local address (DNS rebinding) is
   not caught by the image fetcher's host rules; the fetch still is a GET
   of an image, from a process without files, whose answer is only shown
@@ -206,8 +216,11 @@ Only the latest release and `main` receive security fixes.
 
 ## Supply chain
 
-- **Dependencies:** none outside the vendored parser. Dependabot keeps the
-  GitHub Actions current; the `Upstream` workflow watches swift-markdownkit.
+- **Dependencies:** besides the vendored parser four Swift packages:
+  SwiftMath, beautiful-mermaid-swift, elk-swift (through the latter) and
+  Sparkle, pinned in `Package.resolved`. Dependabot proposes updates of the
+  packages and the GitHub Actions; the `Upstream` workflow watches
+  swift-markdownkit.
 - **Pinned actions:** workflows reference actions by commit SHA and check out
   without persisted credentials.
 - **Releases:** only the maintainer can create `v*` tags (repository

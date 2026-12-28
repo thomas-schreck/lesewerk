@@ -23,6 +23,12 @@ public struct MarkdownDocument: Sendable, Equatable {
     /// 1600 more than 2 minutes).
     public static let maxDiagramLines = 300
     public static let maxDiagramLength = 20_000
+    /// The window draws top-level blocks as they scroll into view, but each
+    /// one as a whole. These two limits hold for each of them (the footnotes
+    /// count as one): formulas past the first are shown as source, blocks
+    /// past the second as plain text (see ViewLimits.swift).
+    public static let maxBlockFormulas = 1000
+    public static let maxBlockElements = 20_000
 
     public enum LoadError: Error, Equatable {
         case tooLarge(bytes: Int)
@@ -41,12 +47,13 @@ public struct MarkdownDocument: Sendable, Equatable {
     public static func parse(_ source: String) -> MarkdownDocument {
         let pre = preprocess(source)
         let enricher = InlineEnricher(footnoteLabels: pre.footnotes.map(\.label))
-        var blocks = enricher.enrich(parseBlocks(pre.source, depth: 0))
+        var blocks = enricher.enrichTopLevel(parseBlocks(pre.source, depth: 0))
         // Footnotes in order of first reference, like GitHub; a footnote
         // that references another one may add to the list while it grows.
         let bodies = Dictionary(pre.footnotes.map { ($0.label.lowercased(), $0.source) }, uniquingKeysWith: { a, _ in a })
         var notes: [Footnote] = []
         var index = 0
+        enricher.startTopLevelBlock()
         while index < enricher.referenced.count {
             let key = enricher.referenced[index]
             let body = enricher.enrich(parseBlocks(bodies[key] ?? "", depth: 1))
@@ -54,7 +61,7 @@ public struct MarkdownDocument: Sendable, Equatable {
             index += 1
         }
         if !notes.isEmpty { blocks.append(.footnotes(notes)) }
-        return MarkdownDocument(blocks: blocks)
+        return MarkdownDocument(blocks: blocks.flatMap(limitedToViews))
     }
 
     private static func parseBlocks(_ source: String, depth: Int) -> [Node] {
@@ -257,51 +264,53 @@ private func alert(_ blocks: Blocks) -> (AlertKind, Blocks)? {
     return (kind, remaining)
 }
 
-private func convert(_ text: Text, depth: Int) -> Inline {
+/// Not private for the test of its running time.
+func convert(_ text: Text, depth: Int) -> Inline {
     var spans: Inline = []
+    // Adjacent text is merged so the views get fewer, longer runs. Collected
+    // here and not in the last span, which would copy it for every line of a
+    // paragraph (quadratic time).
+    var run = ""
+    func append(_ span: Span) {
+        if !run.isEmpty { spans.append(.text(run)) }
+        run = ""
+        spans.append(span)
+    }
     for fragment in text {
         if depth >= MarkdownDocument.maxInlineDepth {
-            append(.text(flatText(fragment)), to: &spans)
+            run += flatText(fragment)
             continue
         }
         switch fragment {
-        case .text(let s): append(.text(String(s)), to: &spans)
-        case .code(let s): spans.append(.code(String(s)))
-        case .emph(let t): spans.append(.emphasis(convert(t, depth: depth + 1)))
-        case .strong(let t): spans.append(.strong(convert(t, depth: depth + 1)))
-        case .strikethrough(let t): spans.append(.strikethrough(convert(t, depth: depth + 1)))
-        case .underline(let t): spans.append(.underline(convert(t, depth: depth + 1)))
+        case .text(let s): run += s
+        case .code(let s): append(.code(String(s)))
+        case .emph(let t): append(.emphasis(convert(t, depth: depth + 1)))
+        case .strong(let t): append(.strong(convert(t, depth: depth + 1)))
+        case .strikethrough(let t): append(.strikethrough(convert(t, depth: depth + 1)))
+        case .underline(let t): append(.underline(convert(t, depth: depth + 1)))
         case .link(let t, let destination, _):
-            spans.append(.link(convert(t, depth: depth + 1), destination: destination))
+            append(.link(convert(t, depth: depth + 1), destination: destination))
         case .autolink(let type, let s):
             let destination = type == .email ? "mailto:\(s)" : String(s)
-            spans.append(.link([.text(String(s))], destination: destination))
+            append(.link([.text(String(s))], destination: destination))
         case .image(let t, let source, _):
-            spans.append(.image(alt: flatText(t), source: source))
+            append(.image(alt: flatText(t), source: source))
         // MarkdownKit stores inline HTML without its angle brackets.
-        case .html(let s): append(.text("<\(s)>"), to: &spans)
-        case .delimiter(let ch, let n, _): append(.text(String(repeating: ch, count: n)), to: &spans)
-        case .softLineBreak: append(.text(" "), to: &spans)
-        case .hardLineBreak: spans.append(.lineBreak)
+        case .html(let s): run += "<\(s)>"
+        case .delimiter(let ch, let n, _): run += String(repeating: ch, count: n)
+        case .softLineBreak: run += " "
+        case .hardLineBreak: append(.lineBreak)
         case .custom(let c):
             if let math = c as? MathFragment {
-                spans.append(
+                append(
                     math.tex.count <= MarkdownDocument.maxFormulaLength ? .math(math.tex, display: math.display) : .code(math.source))
             } else {
-                append(.text(c.rawDescription), to: &spans)
+                run += c.rawDescription
             }
         }
     }
+    if !run.isEmpty { spans.append(.text(run)) }
     return spans
-}
-
-/// Merges adjacent text so the views get fewer, longer runs.
-private func append(_ span: Span, to spans: inout Inline) {
-    if case .text(let new) = span, case .text(let old)? = spans.last {
-        spans[spans.count - 1] = .text(old + new)
-    } else {
-        spans.append(span)
-    }
 }
 
 private func joined(_ lines: Lines) -> String {

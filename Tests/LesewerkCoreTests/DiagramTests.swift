@@ -1,3 +1,4 @@
+import Foundation
 import LesewerkCore
 import Testing
 
@@ -54,6 +55,11 @@ import Testing
         #expect(!DiagramPolicy.isDrawable("graph TD\n\(group) --> \(group)"))
         #expect(!DiagramPolicy.isDrawable("graph TD\n" + String(repeating: "a --> ", count: 1000) + "a"))
         #expect(DiagramPolicy.isDrawable("graph TD\na & b --> c & d\nd -- R & D --> e"))
+        // "-" is a node name, and U+2028 does not end a line in the library.
+        #expect(!DiagramPolicy.isDrawable("graph TD\na" + String(repeating: "===-", count: 1000)))
+        let split = group.replacingOccurrences(of: "& ", with: "&\u{2028}")
+        #expect(!DiagramPolicy.isDrawable("graph TD\n\(split) -->\u{2028}\(split)"))
+        #expect(DiagramPolicy.isDrawable("graph TD\n%% " + String(repeating: "-", count: 5000) + "\na --> b"))
         let labelled = String(repeating: "a -- text --> b\n", count: MarkdownDocument.maxDiagramLines - 1)
         #expect(DiagramPolicy.isDrawable("graph TD\n" + labelled))
     }

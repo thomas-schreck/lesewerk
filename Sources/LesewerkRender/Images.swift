@@ -233,7 +233,7 @@ enum DecoderClient {
                     once.finish(.failure(ImageDecoder.Failure(rawValue: failure) ?? .decoderFailed))
                 } else if let pixels, let image = Bitmap.image(rgba: pixels, width: width, height: height),
                     originalWidth >= width, originalHeight >= height,
-                    originalWidth.multipliedReportingOverflow(by: originalHeight).partialValue <= ImagePolicy.maxPixels
+                    ImagePolicy.allowsPixels(width: originalWidth, height: originalHeight)
                 {
                     once.finish(.success((image, CGSize(width: originalWidth, height: originalHeight))))
                 } else {

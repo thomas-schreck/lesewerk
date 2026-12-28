@@ -10,8 +10,10 @@ actor DiagramRenderer {
     static let shared = DiagramRenderer()
 
     enum Outcome: Sendable {
-        case image(CGImage, size: CGSize, scale: CGFloat)
+        case image(CGImage, size: CGSize, scale: CGFloat, lease: MemoryBudget.Lease)
         case failed(String)
+        /// Too many large diagrams are held right now; not kept in the cache.
+        case noMemory
     }
 
     /// Larger diagrams are not drawn: a chain of 2000 nodes is 170,000 pt
@@ -24,11 +26,16 @@ actor DiagramRenderer {
     /// Drawn diagrams kept, by bytes: 256 MB, 50 diagrams.
     private var cache = CostCache<String, Outcome>(costLimit: 256 << 20, countLimit: 50)
 
+    /// Diagrams held by views or the cache, in all windows: a quote or a list
+    /// draws all of its diagrams at once, whatever the cache keeps.
+    private let budget = MemoryBudget(limit: 1 << 30)
+
     func render(_ source: String, dark: Bool) -> Outcome {
         let key = "\(dark ? "D" : "L")|\(source)"
         if let hit = cache[key] { return hit }
         let outcome = draw(source, dark: dark)
-        let cost = if case .image(let image, _, _) = outcome { image.bytesPerRow * image.height } else { 1 }
+        if case .noMemory = outcome { return outcome }
+        let cost = if case .image(let image, _, _, _) = outcome { image.bytesPerRow * image.height } else { 1 }
         cache.insert(outcome, for: key, cost: cost)
         return outcome
     }
@@ -53,7 +60,9 @@ actor DiagramRenderer {
         guard scale >= 1 else { return .failed(L("The diagram is too large to draw.")) }
         let width = Int((bounds.width * scale).rounded(.up))
         let height = Int((bounds.height * scale).rounded(.up))
-        guard width > 0, height > 0,
+        guard width > 0, height > 0 else { return .failed(L("The diagram is too large to draw.")) }
+        guard let lease = budget.lease(width * height * 4) else { return .noMemory }
+        guard
             let ctx = CGContext(
                 data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                 space: CGColorSpaceCreateDeviceRGB(),
@@ -66,7 +75,7 @@ actor DiagramRenderer {
         ctx.translateBy(x: -bounds.minX, y: -bounds.minY)
         prepared.render(ctx, bounds)
         guard let image = ctx.makeImage() else { return .failed(L("The diagram could not be drawn: %@", "CGContext")) }
-        return .image(image, size: bounds.size, scale: scale)
+        return .image(image, size: bounds.size, scale: scale, lease: lease)
     }
 }
 
@@ -98,19 +107,25 @@ struct DiagramView: View {
             switch loader.outcome {
             case nil:
                 ProgressView().controlSize(.small).frame(maxWidth: .infinity, minHeight: 60)
-            case .image(let image, let size, let scale)?:
+            case .image(let image, let size, let scale, _)?:
                 ScrollView(.horizontal, showsIndicators: false) {
                     Image(decorative: image, scale: scale)
                         .containerRelativeFrame(.horizontal) { width, _ in max(width, size.width) }
                 }
                 .accessibilityLabel(source)
             case .failed(let reason)?:
-                VStack(alignment: .leading, spacing: 4) {
-                    NodeView(node: .code(language: "mermaid", text: source), ctx: ctx)
-                    SwiftUI.Text(reason).font(.caption).foregroundStyle(.secondary)
-                }
+                sourceView(reason)
+            case .noMemory?:
+                sourceView(L("Too many large diagrams are open to draw this one."))
             }
         }
         .task(id: colorScheme) { await loader.load(source, dark: colorScheme == .dark) }
+    }
+
+    private func sourceView(_ reason: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            NodeView(node: .code(language: "mermaid", text: source), ctx: ctx)
+            SwiftUI.Text(reason).font(.caption).foregroundStyle(.secondary)
+        }
     }
 }
