@@ -190,7 +190,7 @@ private func convert(_ block: Block, depth: Int) -> Node? {
         let language = info?.split(separator: " ").first.map(String.init)
         let text = joined(lines)
         if language?.lowercased() == "mermaid", lines.count <= MarkdownDocument.maxDiagramLines,
-            text.count <= MarkdownDocument.maxDiagramLength
+            text.count <= MarkdownDocument.maxDiagramLength, DiagramPolicy.isDrawable(text)
         {
             return .diagram(text)
         }

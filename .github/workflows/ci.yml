@@ -64,7 +64,9 @@ jobs:
           test "$ents" = '{"com.apple.security.app-sandbox":true}'
           # Network only in the image fetcher and Sparkle's downloader
           # service, never in the app.
-          ! codesign -d --entitlements - dist/lesewerk.app | grep -q com.apple.security.network
+          # Not "! … | grep": bash -e ignores a failing "!" command.
+          ents=$(codesign -d --entitlements - --xml dist/lesewerk.app)
+          case "$ents" in *com.apple.security.network*) echo "the app has network access"; exit 1 ;; esac
           fetcher=dist/lesewerk.app/Contents/XPCServices/de.schreck-thomas.lesewerk.ImageFetcher.xpc
           codesign --verify --strict "$fetcher"
           codesign -dv "$fetcher" 2>&1 | grep -q 'flags=.*runtime'

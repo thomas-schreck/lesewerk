@@ -18,6 +18,19 @@ import Testing
         #expect(LinkPolicy.target(of: "file:///tmp/x.md", base: base) == .markdown(URL(fileURLWithPath: "/tmp/x.md")))
     }
 
+    /// The app passes links on as written; decoding happens here, and only
+    /// for paths and anchors, never for web addresses.
+    @Test func webAddressesAreNotDecoded() {
+        for link in ["https://a.example/x%2Fy?u=%26z", "https://a.example/%40b.example"] {
+            guard case .external(let url) = LinkPolicy.target(of: link, base: base) else {
+                Issue.record("expected an external link")
+                continue
+            }
+            #expect(url.absoluteString == link)
+        }
+        #expect(LinkPolicy.target(of: "#%C3%BCber", base: base) == .anchor("über"))
+    }
+
     @Test func anchors() {
         #expect(LinkPolicy.target(of: "#installation", base: base) == .anchor("installation"))
         #expect(LinkPolicy.target(of: "#", base: base) == .blocked)

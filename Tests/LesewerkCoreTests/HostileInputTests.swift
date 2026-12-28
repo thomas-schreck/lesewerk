@@ -52,6 +52,21 @@ import Testing
         timed(limit: 30) { _ = MathMarkdownParser.standard.parse(source) }
     }
 
+    /// 12 KiB whose missing cells would make a table of 9 million cells.
+    @Test func wideTableWithShortRowsIsLimited() {
+        let columns = 3_000
+        let source =
+            String(repeating: "|a", count: columns) + "|\n" + String(repeating: "|-", count: columns) + "|\n"
+            + String(repeating: "|x\n", count: columns)
+        let doc = timed { MarkdownDocument.parse(source) }
+        guard case .table(let table)? = doc.blocks.first else {
+            Issue.record("expected a table")
+            return
+        }
+        #expect(!table.rows.isEmpty)
+        #expect(table.rows.count * columns <= TableParser.maxPaddedCells + 2 * columns)
+    }
+
     @Test func manyUnmatchedDelimiters() {
         timed { _ = MarkdownDocument.parse(String(repeating: "*a_b`c[d~", count: 50_000)) }
     }
