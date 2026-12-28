@@ -38,7 +38,14 @@ import Testing
     }
 
     @Test func ordinaryChartsAreDrawn() {
-        let chart = "xychart-beta\n  title \"Sales 2026\"\n  x-axis [jan, feb, mar]\n  y-axis \"EUR\" -10.5 --> 11000\n  bar [5000, 6000.25, 5000]\n  line [0.001, 0.002, 3]"
+        let chart = """
+            xychart-beta
+              title "Sales 2026"
+              x-axis [jan, feb, mar]
+              y-axis "EUR" -10.5 --> 11000
+              bar [5000, 6000.25, 5000]
+              line [0.001, 0.002, 3]
+            """
         #expect(DiagramPolicy.isDrawable(chart))
     }
 
