@@ -25,6 +25,7 @@ struct Viewer: View {
             }
         }
         .frame(minWidth: 480, minHeight: 360)
+        .background(WindowFrameMemory())
         .background(
             KeyMonitor { characters, control in
                 if model.outlineEntries != nil {
@@ -254,6 +255,52 @@ struct KeyMonitor: NSViewRepresentable {
         func stop() {
             if let monitor { NSEvent.removeMonitor(monitor) }
             monitor = nil
+        }
+    }
+}
+
+/// Remembers the window frame between launches, one for all documents:
+/// DocumentGroup sets no autosave name. AppKit's own autosave is no help, as
+/// only one window at a time can hold a name.
+struct WindowFrameMemory: NSViewRepresentable {
+    func makeNSView(context: Context) -> FrameView { FrameView() }
+    func updateNSView(_ view: FrameView, context: Context) {}
+
+    final class FrameView: NSView {
+        private static let name = "viewer"
+        private static let cascade: CGFloat = 24
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            NotificationCenter.default.removeObserver(self)
+            guard window != nil else { return }
+            // One turn later: SwiftUI sets its own initial size first.
+            DispatchQueue.main.async { [weak self] in
+                guard let self, let window = self.window else { return }
+                self.restore(window)
+                for name in [NSWindow.didResizeNotification, NSWindow.didMoveNotification] {
+                    NotificationCenter.default.addObserver(self, selector: #selector(self.save), name: name, object: window)
+                }
+            }
+        }
+
+        private func restore(_ window: NSWindow) {
+            // A new tab takes the frame of its group.
+            guard (window.tabGroup?.windows.count ?? 1) < 2, window.setFrameUsingName(Self.name) else { return }
+            // Not exactly on top of a window that is already open.
+            let others = NSApp.windows.filter { $0 !== window && $0.isVisible }.map(\.frame)
+            var frame = window.frame
+            while others.contains(where: { $0.minX == frame.minX && $0.maxY == frame.maxY }) {
+                frame = frame.offsetBy(dx: Self.cascade, dy: -Self.cascade)
+            }
+            window.setFrame(frame, display: true)
+        }
+
+        @objc private func save() {
+            guard let window, !window.styleMask.contains(.fullScreen) else { return }
+            window.saveFrame(usingName: Self.name)
         }
     }
 }
